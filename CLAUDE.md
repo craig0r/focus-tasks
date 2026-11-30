@@ -1,0 +1,267 @@
+# CLAUDE.md — Focus Tasks
+
+Working name: **Focus Tasks** (`focus_tasks`). Rename freely; nothing depends on it.
+
+A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a built-in Pomodoro timer, natural-language scheduling, and a compact always-on-top mode.
+
+**Platforms:** Windows first (primary target). Linux second, Android third. Do not spend effort on Linux/Android until the Windows milestones are done, but don't make choices that block them.
+
+**Owner context:** single user (Craig), Canadian locale (en-CA, CAD, Sunday-start weeks by default, America/Toronto). Sync server runs on a self-hosted homelab behind an existing reverse proxy with TLS.
+
+---
+
+## 1. Tech stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| App | Flutter (stable channel), Dart 3 | One codebase for Windows/Linux/Android |
+| State | Riverpod | |
+| Local DB | SQLite via `drift` | Same schema shared conceptually with server |
+| Window control | `window_manager` | Always-on-top, frameless, size/position, opacity, taskbar progress |
+| Tray | `tray_manager` | Tray icon + countdown tooltip |
+| Notifications | `flutter_local_notifications` (Windows support) or `local_notifier` | Pick whichever is more reliable on Windows at implementation time |
+| Global hotkey | `hotkey_manager` | Quick add + toggle compact mode |
+| Secrets | `flutter_secure_storage` | Sync token → Windows Credential Manager |
+| Server | Dart + `shelf` + `shelf_router` + `drift`/`sqlite3` | Shares models and validation with the app via `packages/core` |
+| Deploy | Docker image, SQLite file on a volume | Behind reverse proxy; server itself speaks plain HTTP |
+
+Flutter 3.50+ ships Material as the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`. Dart 3.14's lints prefer `new(...)` / `factory name(...)` constructor syntax; `dart fix --apply` converts it.
+
+Verify current package versions and platform support with `flutter pub outdated` / pub.dev before adding; swap a package if it's unmaintained, and note the swap in this file.
+
+---
+
+## 2. Repo layout (monorepo)
+
+```
+/
+├── CLAUDE.md
+├── packages/
+│   └── core/            # Pure Dart. No Flutter imports. Models, NL date parser,
+│                        # recurrence logic, sync DTOs, validation. Fully unit-tested.
+├── app/                 # Flutter app (windows/, linux/, android/ targets)
+└── server/              # Dart shelf sync server + Dockerfile
+```
+
+Rules:
+- `packages/core` must stay pure Dart so it runs in `dart test`, the server, and the app.
+- Business logic goes in `core`; `app` is UI + platform glue; `server` is HTTP + storage.
+- Every feature in `core` ships with tests. Run `dart test` in `packages/core` before committing.
+
+---
+
+## 3. Data model
+
+All IDs are **UUIDv7** generated on the client. All timestamps stored as UTC ISO-8601. Every synced table has the sync columns below.
+
+**Sync columns (every synced table):**
+- `id` TEXT PK (UUIDv7)
+- `created_at` TEXT (UTC)
+- `updated_at` TEXT — Hybrid Logical Clock (HLC) string, set by the client on every local change
+- `deleted` INTEGER 0/1 — soft delete (tombstone); never hard-delete synced rows on the client
+- `server_seq` INTEGER NULL — assigned by server on accept; NULL = not yet synced
+- `dirty` INTEGER 0/1 — client-only; 1 = needs push
+
+**Tables:**
+
+`list_groups` — id, name, sort_order
+
+`lists` — id, group_id (nullable), name, emoji, theme_color, sort_order, show_completed (bool), sort_mode (enum: manual, due, importance, alpha, created)
+
+`tasks`
+- id, list_id
+- title (TEXT, parsed — date phrases stripped)
+- notes (TEXT, plain/markdown)
+- important (bool)
+- completed_at (UTC, nullable)
+- due_date (local DATE `YYYY-MM-DD`, nullable) — a date, not a timestamp, matching To Do semantics
+- reminder_at (UTC timestamp, nullable)
+- recurrence (TEXT, RFC 5545 RRULE, nullable) — e.g. `FREQ=WEEKLY;BYDAY=MO`; chosen so CalDAV VTODO mapping is trivial later
+- my_day_date (local DATE, nullable) — task is in My Day iff `my_day_date == today`
+- sort_order (REAL — fractional indexing for cheap reorders)
+- source (TEXT, nullable) — e.g. `mstodo:<graph-id>` for imported tasks (dedupe on re-import)
+
+`steps` (subtasks) — id, task_id, title, completed (bool), sort_order
+
+`attachments` — id, task_id, filename, mime, size, sha256, blob stored server-side by hash; client caches locally. (Milestone 7+; schema now, implementation later.)
+
+`pomodoro_sessions` — id, task_id (nullable), kind (work/short_break/long_break), started_at, ended_at (nullable), planned_seconds, completed (bool)
+
+`settings` — key/value, synced (pomodoro lengths, week start, theme, compact-mode list, etc.). The row `id` **is** the key (not a UUID), so one setting edited on two devices is one row under LWW. Device-local settings (window position, compact-mode geometry) live in a separate unsynced table.
+
+**Recurrence behaviour (match To Do):** completing a recurring task marks it complete and creates the next instance with the next due date computed from the RRULE, copying title/notes/steps (steps reset to incomplete), list, importance, and recurrence. Logic lives in `core`.
+
+---
+
+## 4. Sync protocol
+
+Offline-first. The app is fully usable with no server configured; sync is opt-in in Settings (server URL + token).
+
+**Clock:** HLC (`<wall-ms>-<counter>-<node-id>`; wall-ms zero-padded to 15 digits, counter 4 hex digits, so plain string comparison orders correctly in SQL; remote timestamps > 1 min ahead are rejected) to avoid device clock skew breaking last-write-wins. Implement in `core`.
+
+**Conflict rule (v1):** record-level last-write-wins by HLC. Tombstones win ties. (Field-level merge is a possible later improvement; don't build it now.)
+
+**Endpoints** (all JSON, `Authorization: Bearer <token>` on everything except `/health`, which stays public for proxy/Docker health checks):
+
+- `GET  /health` → `{ ok: true, version }`
+- `GET  /sync?since=<server_seq>&limit=500` → `{ changes: [ {table, row} ... ], next_since, more: bool }`
+- `POST /sync` body `{ changes: [ {table, row} ... ] }` → `{ accepted: [ {id, server_seq} ], rejected: [ {id, reason} ] }`
+  - Server applies each row only if its HLC > stored HLC; otherwise rejects as stale (client then pulls the winner).
+  - Server assigns a global monotonically increasing `server_seq` to every accepted row.
+- `PUT/GET /blobs/<sha256>` — attachments (later milestone)
+
+**Client loop:** push dirty rows → pull since last `server_seq` → apply → repeat while `more`. Trigger on app start, on local change (debounced ~2 s), on window focus, and every 5 min. Never block the UI on sync.
+
+**Auth:** single-user static token (env var `SYNC_TOKEN` on the server). Multi-user is out of scope.
+
+**Server storage:** SQLite, same table shapes (minus `dirty`). Nightly backup = copy the SQLite file (`VACUUM INTO`).
+
+---
+
+## 5. Natural-language scheduling
+
+Parse task input as the user types; extract date/time/recurrence/importance; strip matched phrases from the title.
+
+**UX rules:**
+- Matched phrase is highlighted inline in the input field while typing.
+- Clicking the highlight, or pressing Backspace immediately after it is recognised, dismisses the match for that phrase (title keeps the literal text). Needed for titles like "Read Friday Night Lights".
+- A small chip under the input previews the result ("Due Fri 27 Nov · Reminder 3:00 PM").
+- Parser is pure Dart in `packages/core/lib/nlp/` with an exhaustive test table.
+
+**Supported phrases (v1):**
+
+| Input | Result |
+|---|---|
+| `today`, `tonight` | due today (`tonight` also reminder 20:00) |
+| `tomorrow`, `tmrw` | due tomorrow |
+| `on Friday`, `Friday`, `fri` | next occurrence of Friday; **today if today is Friday** |
+| `next Friday` | Friday in the following calendar week (week start per settings) |
+| `this weekend` | coming Saturday |
+| `next week` | first day of next week |
+| `in 3 days`, `in 2 weeks`, `in a month` | relative |
+| `on the 15th`, `Dec 3`, `3 Dec`, `2026-12-03` | that date; if already past this year/month, roll forward |
+| `at 3pm`, `at 15:00`, `at 3` | reminder at that time on the due date. Bare hour: 1–7 → PM, 8–11 → AM, 12 → noon |
+| time with no date | today if the time is still ahead, otherwise tomorrow |
+| `every day`, `daily`, `every weekday`, `every Monday`, `every 2 weeks`, `monthly`, `every month on the 1st`, `yearly` | RRULE; first due date = next matching occurrence |
+| `!` or `!!` at end | important |
+
+**Ambiguity rules:** prefer the *last* date phrase in the string; only match whole words; only match at word boundaries preceded by start/space; never match inside quotes. Ambiguous numeric dates like `03/04` are **not** parsed in v1.
+
+**Later (not v1):** optional fallback to a self-hosted OpenAI-compatible LLM endpoint for phrases the rules miss; must never be required, must time out fast, and must show its result as a suggestion the user accepts.
+
+---
+
+## 6. Features
+
+### Core (port from Microsoft To Do)
+- Lists and list groups; emoji + theme colour per list
+- Tasks: title, notes, steps, important star, due date, reminder, recurrence
+- Smart lists: **My Day**, Important, Planned (grouped: overdue / today / tomorrow / this week / later), All, Completed
+- My Day: resets daily (tasks remain in their lists); **Suggestions** pane offers overdue, due today, due soon, recently added
+- Sorting per list (manual, due, importance, alpha, created); show/hide completed
+- Global search (title, notes, steps)
+- Drag-and-drop reorder; drag task onto a list to move it
+- Reminders as native notifications with Complete / Snooze actions where the platform supports them
+- Light/dark/system theme
+- Keyboard shortcuts: `Ctrl+N` new task, `Ctrl+F` search, `Ctrl+D` toggle My Day, `Ctrl+T` toggle important, `Ctrl+Enter` complete, `Del` delete (with undo snackbar)
+- Undo for complete/delete/move
+- Import from Microsoft To Do (see §7)
+
+### Pomodoro
+- Start from any task (button on task row and in task detail) or standalone
+- Configurable work / short break / long break lengths and cycles before long break (defaults 25 / 5 / 15 / 4)
+- Optional auto-start of next session
+- Timer is **timestamp-based** (`started_at` + `planned_seconds`), not tick-counting, so it survives sleep, restarts, and device switches; running session syncs
+- Notifications at session end; tray tooltip shows countdown; Windows taskbar progress bar via `window_manager`
+- Stats view: pomodoros per day / per task / per list
+
+### Compact always-on-top mode (Windows first)
+- Toggle via button, tray menu, and global hotkey (default `Ctrl+Alt+T`, configurable)
+- Small frameless window (default ~320×480), resizable, draggable by a slim header
+- Always-on-top on by default in compact mode (toggle pin icon); optional opacity slider
+- Shows one chosen list (default My Day), quick-add field with NL parsing, check-off, and the running Pomodoro countdown + controls
+- Remembers position/size per monitor configuration (device-local setting); snaps to screen corners; clamps on-screen if a monitor disconnects
+- Implement with `window_manager` (`setAlwaysOnTop`, `setAsFrameless`, `setSize`, `setPosition`, `setOpacity`)
+- **Linux note:** works on X11 via `window_manager`. On Wayland, apps can't force always-on-top; document compositor rules instead (e.g. Hyprland `windowrule` with `float` + `pin` matched on the app class). Set a stable app class/ID so such rules are easy.
+
+### Out of scope (for now)
+Shared lists, task assignment, Outlook flagged email, Planner/Teams integration, multi-user accounts.
+
+---
+
+## 7. Microsoft To Do import
+
+- Microsoft Graph To Do API: `/me/todo/lists`, `/me/todo/lists/{id}/tasks`, `/tasks/{id}/checklistItems` (steps), attachments (later), `linkedResources` (ignore).
+- Auth: MSAL device-code flow with a public-client Azure app registration; delegated scope `Tasks.Read` (+ `offline_access` not required for one-shot import). Must work with **personal** Microsoft accounts.
+- Map: list → list (wellknownListName `defaultList` → "Tasks"), task title/body/importance/status/dueDateTime/reminderDateTime/recurrence → our fields (Graph recurrence pattern → RRULE), checklistItems → steps, `isInMyDay` is not exposed reliably — skip.
+- Idempotent: store `source = mstodo:<id>`; re-running import updates instead of duplicating.
+- Lives in the app (desktop) as a one-time wizard under Settings → Import.
+
+---
+
+## 8. Milestones
+
+Each milestone ends with: tests passing, app runs on Windows, short note appended to `CHANGELOG.md`.
+
+1. **Scaffold** — monorepo, `packages/core` with models + HLC + UUIDv7, `app` boots on Windows, `server` boots with `/health`. CI-free; local scripts only.
+2. **NL parser** — full §5 table implemented in `core` with ≥ 80 test cases including edge cases (today is Friday, month rollover, leap year, DST change in America/Toronto).
+3. **Local app (Windows)** — drift DB, lists/groups, tasks, steps, smart lists, My Day + suggestions, search, sort, DnD, shortcuts, undo, theme. Quick-add uses the parser.
+4. **Reminders & recurrence** — native notifications, snooze, recurrence completion behaviour.
+5. **Compact always-on-top mode** — per §6.
+6. **Pomodoro** — timer, tray, taskbar progress, notifications, stats.
+7. **Sync server + client sync** — §4, Dockerfile, deploy notes; two Windows installs stay in sync, offline edits reconcile.
+8. **Microsoft To Do import** — §7.
+9. **Packaging (Windows)** — MSIX or Inno Setup installer, start-with-Windows option, auto-update check (manual download is fine).
+10. **Linux** — build, tray, notifications, compact mode (X11) + Wayland docs.
+11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
+12. **Optional** — CalDAV VTODO backend as alternative sync target; attachments; LLM parse fallback.
+
+---
+
+## 9. Conventions
+
+- Dart: `dart format`, `flutter analyze` / `dart analyze` clean, `very_good_analysis` or `flutter_lints`.
+- No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
+- All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone.
+- Commit small, one concern per commit, imperative messages.
+- When a decision in this file changes, update this file in the same commit.
+
+## 10. Dev environment (Windows)
+
+**Paths on this machine**
+- Flutter SDK: `C:\dev\flutter` (extracted from the stable zip, not git-cloned). `C:\dev\flutter\bin` is on the **user** PATH.
+- Project repo: `C:\dev\focus-tasks` (this folder).
+- Dart package cache: `%LOCALAPPDATA%\Pub\Cache`.
+
+**Prerequisites**
+- Flutter SDK (stable); `flutter doctor` must show green for *Windows Version* and *Visual Studio – develop Windows apps*. Android toolchain and Chrome warnings are expected and ignored until Milestone 11.
+- Visual Studio 2022 (Community is fine) with the **Desktop development with C++** workload. VS Code alone is not enough.
+- Windows **Developer Mode** on (Settings → System → For developers), required for plugin symlinks.
+- Git.
+
+**Machine quirks**
+- The machine runs endpoint security software, which scans each new file. It made extracting the SDK zip with Explorer hang, and it will slow `flutter pub get` and Windows builds too. Folder exclusions are requested/expected for `C:\dev\flutter`, `%LOCALAPPDATA%\Pub\Cache` and `C:\dev\focus-tasks` (at least `build\` and `.dart_tool\`). Never exclude processes such as `dart.exe` or `flutter.bat`. If builds are unusually slow, suspect the security software before suspecting the code.
+- Shell is **PowerShell**. `where` there is an alias for `Where-Object`; use `where.exe` or `Get-Command` to locate executables. Use PowerShell syntax in any commands you suggest.
+- After any PATH change, every terminal app (Windows Terminal, VS Code) must be fully closed and reopened; new tabs inherit the old PATH.
+- Keep all project and SDK paths free of spaces and outside OneDrive-synced folders.
+
+**Commands**
+- Run app: `cd app; flutter run -d windows`
+- Test core: `cd packages/core; dart test`
+- Server locally: `cd server; $env:SYNC_TOKEN='dev'; $env:DB_PATH='.\dev.db'; dart run bin/server.dart`
+- Everything (format, analyze, test across core/server/app): `.\scripts\check.ps1`
+
+---
+
+## 11. Current status & open items
+
+- [x] Feature set, stack and architecture agreed (this file)
+- [x] Flutter SDK extracted to `C:\dev\flutter` and added to PATH
+- [x] `flutter doctor` clean for Windows (Flutter 3.50.1 / Dart 3.14, VS 2022 C++ workload, Developer Mode) — 2026-11-30
+- [ ] endpoint security software folder exclusions in place (first Windows debug build took ~55 s, which is acceptable)
+- [x] Milestone 1 (Scaffold) — 2026-11-30
+- [ ] **Next: Milestone 2 (NL parser)**. Needs time-zone support in `Clock` (America/Toronto, DST) first; likely the `timezone` package.
+- [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
+- [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
+
+Update this checklist as items are completed.

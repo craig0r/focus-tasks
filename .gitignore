@@ -1,0 +1,16 @@
+# Dart / Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+
+# Local databases and secrets
+*.db
+*.db-journal
+.env
+
+# OS
+Thumbs.db
+.DS_Store

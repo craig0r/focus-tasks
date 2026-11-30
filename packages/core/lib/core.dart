@@ -1,0 +1,10 @@
+/// Focus Tasks shared core: pure Dart, no Flutter imports.
+library;
+
+export 'src/clock.dart';
+export 'src/hlc.dart';
+export 'src/ids.dart';
+export 'src/local_date.dart';
+export 'src/models/models.dart';
+export 'src/models/synced_record.dart';
+export 'src/sync/protocol.dart';
