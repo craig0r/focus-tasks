@@ -1,5 +1,33 @@
 # Changelog
 
+## Milestone 6 — Pomodoro (2026-12-01)
+
+- **`core` Pomodoro logic:**
+  - `PomodoroSettings` (synced, defaults 25/5/15/4, optional auto-start).
+  - A timestamp-based `PomodoroStatus` that survives sleep, restarts and device switches.
+  - `kindAfter`: a long break after every Nth completed focus session in a row; a run resets after a long break or a 2 h gap.
+  - Per-day, per-task and per-list stats, and `formatCountdown`.
+- **Timer (`PomodoroController`):**
+  - **Controls:** start standalone or for a task, stop, and skip (focus → break, break → focus on the same task).
+  - **Completion:** when time is up the session completes at its planned end, with a Windows toast. It offers a "Start …" button, or "Stop" when auto-start began the next session.
+  - **Restart and sleep:** after a restart the timer resumes. Sessions that ran out more than 5 min ago close quietly, with no toast and no auto-start.
+- **Tray (`nativeapi` `TrayIcon`, not `tray_manager`):**
+  - **Icon:** drawn at runtime in blue (idle), red (focus) or green (break).
+  - **Tooltip:** shows the countdown and the task.
+  - **Menu:** Show, Compact mode, Start focus/Stop timer, Quit.
+  - **Close to tray:** closing the window (title-bar X / Alt+F4) hides it to the tray, and the first time this happens a toast explains it.
+- **Taskbar progress:** via `Application.setProgressBar`.
+- **UI:**
+  - A Pomodoro bar above quick-add, also shown in the compact window.
+  - A timer button on task rows, and a "Start a Pomodoro" entry plus the task's total in the detail pane.
+  - Pomodoro settings and a stats dialog (last 7 days, by task, by list).
+- **Bugs found by tests:**
+  - Auto-start rewrote the just-completed session as abandoned (so no long breaks and wrong stats). Start/stop/skip now read the running session from the database.
+  - After stopping focus early the app suggested a break; now it suggests focus.
+  - The ticker now publishes only when the displayed second changes.
+- **Tests:** core 281, server 2, app 53. Verified on Windows: the tray initialises (3 icons rendered, tray created), and a title-bar close is intercepted (window hidden, process alive).
+- **Not yet verified by eye:** the tray icon and tooltip, the taskbar progress bar, and the end-of-session toast (the PC was locked during the check).
+
 ## Milestone 5 — Compact always-on-top mode (2026-12-01)
 
 - **`core` geometry:** `Box`, `displayConfigKey`, default bottom-right placement, snapping to edges and corners (24 px), and clamping on-screen (a window left on a disconnected monitor moves to the primary).

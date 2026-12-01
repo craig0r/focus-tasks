@@ -7,6 +7,7 @@ import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:focus_tasks/ui/list_style.dart';
+import 'package:focus_tasks/ui/pomodoro_bar.dart';
 import 'package:focus_tasks/ui/quick_add_field.dart';
 import 'package:focus_tasks/ui/task_tile.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +195,9 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                const PomodoroBar(),
+                const SizedBox(height: 12),
                 if (view.quickAdd) ...[
                   QuickAddField(focusNode: widget.quickAddFocus),
                   const SizedBox(height: 12),

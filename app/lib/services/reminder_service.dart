@@ -21,6 +21,7 @@ class ReminderService {
     required this.clock,
     required this.notifier,
     required this.onOpen,
+    this.onOtherActivation,
   });
 
   static const firedKey = 'reminders_fired';
@@ -31,6 +32,10 @@ class ReminderService {
   final Clock clock;
   final ReminderNotifier notifier;
   final Future<void> Function(String taskId) onOpen;
+
+  /// Receives toast arguments this service doesn't own (e.g. `pomodoro:*`):
+  /// the notification plugin has a single click handler.
+  final Future<void> Function(String argument)? onOtherActivation;
 
   StreamSubscription<List<Task>>? _sub;
   Timer? _timer;
@@ -128,6 +133,10 @@ class ReminderService {
 
   /// Handles a toast click or button. Public for tests.
   Future<void> handleActivation(String argument) async {
+    if (argument.startsWith('pomodoro:')) {
+      await onOtherActivation?.call(argument);
+      return;
+    }
     final colon = argument.indexOf(':');
     if (colon < 0) return;
     final verb = argument.substring(0, colon);

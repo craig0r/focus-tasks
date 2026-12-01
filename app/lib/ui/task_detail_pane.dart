@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/providers/pomodoro_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/format.dart';
+import 'package:focus_tasks/ui/pomodoro_dialogs.dart';
 import 'package:focus_tasks/ui/undo.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -216,6 +218,25 @@ class _TaskDetail extends ConsumerWidget {
                           ? const Icon(Icons.close, size: 18)
                           : null,
                       onTap: () => unawaited(actions.toggleMyDay(task)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      key: const Key('detail-pomodoro'),
+                      leading: const Icon(Icons.timer_outlined),
+                      title: const Text('Start a Pomodoro'),
+                      subtitle: Text(
+                        pomodoroSummary(
+                          ref.watch(pomodoroCountsByTaskProvider)[task.id],
+                        ),
+                      ),
+                      onTap: () => unawaited(
+                        ref
+                            .read(pomodoroProvider.notifier)
+                            .startFocus(taskId: task.id),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),

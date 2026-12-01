@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:focus_tasks/services/desktop_shell.dart';
 import 'package:focus_tasks/services/reminder_notifier.dart';
 import 'package:focus_tasks/services/window_controller.dart';
 
@@ -84,6 +85,42 @@ class SilentNotifier implements ReminderNotifier {
   Future<void> init(void Function(String argument) onActivate) async {}
   @override
   Future<void> show(ReminderToast toast) async {}
+  @override
+  Future<void> cancel(String taskId) async {}
+}
+
+/// Records what would go to the tray/taskbar.
+class FakeShell implements DesktopShell {
+  ShellCallbacks? callbacks;
+  final updates = <ShellState>[];
+  bool quitCalled = false;
+
+  ShellState? get last => updates.isEmpty ? null : updates.last;
+
+  @override
+  Future<void> init(ShellCallbacks callbacks) async =>
+      this.callbacks = callbacks;
+
+  @override
+  void update(ShellState state) => updates.add(state);
+
+  @override
+  void quit() => quitCalled = true;
+
+  @override
+  void dispose() {}
+}
+
+/// Records toasts (reminders and Pomodoro).
+class RecordingNotifier implements ReminderNotifier {
+  final shown = <ReminderToast>[];
+  void Function(String)? activate;
+
+  @override
+  Future<void> init(void Function(String argument) onActivate) async =>
+      activate = onActivate;
+  @override
+  Future<void> show(ReminderToast toast) async => shown.add(toast);
   @override
   Future<void> cancel(String taskId) async {}
 }

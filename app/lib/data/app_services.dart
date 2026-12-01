@@ -2,13 +2,22 @@ import 'package:core/core.dart';
 import 'package:focus_tasks/data/db/database.dart';
 import 'package:focus_tasks/data/repositories/lists_repository.dart';
 import 'package:focus_tasks/data/repositories/local_settings_repository.dart';
+import 'package:focus_tasks/data/repositories/pomodoro_repository.dart';
 import 'package:focus_tasks/data/repositories/settings_repository.dart';
 import 'package:focus_tasks/data/repositories/stamper.dart';
 import 'package:focus_tasks/data/repositories/tasks_repository.dart';
 
 /// Everything that needs async setup before the UI starts.
 class AppServices {
-  new _(this.db, this.clock, this.tasks, this.lists, this.settings, this.local);
+  new _(
+    this.db,
+    this.clock,
+    this.tasks,
+    this.lists,
+    this.settings,
+    this.local,
+    this.pomodoro,
+  );
 
   final AppDatabase db;
   final Clock clock;
@@ -16,6 +25,7 @@ class AppServices {
   final ListsRepository lists;
   final SettingsRepository settings;
   final LocalSettingsRepository local;
+  final PomodoroRepository pomodoro;
 
   static Future<AppServices> open(AppDatabase db, Clock clock) async {
     final stamper = await Stamper.load(db, clock);
@@ -26,6 +36,7 @@ class AppServices {
       ListsRepository(db, stamper),
       SettingsRepository(db, stamper),
       LocalSettingsRepository(db),
+      PomodoroRepository(db, stamper),
     );
     await services.ensureDefaultList();
     return services;

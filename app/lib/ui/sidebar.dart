@@ -8,6 +8,7 @@ import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/dialogs.dart';
 import 'package:focus_tasks/ui/list_style.dart';
+import 'package:focus_tasks/ui/pomodoro_dialogs.dart';
 import 'package:focus_tasks/ui/undo.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -395,6 +396,8 @@ class _SettingsButton extends ConsumerWidget {
           unawaited(actions.setWeekStart(int.parse(v.substring(5))));
         }
         if (v == 'hotkey') unawaited(showHotkeyDialog(context, ref));
+        if (v == 'pomodoro') unawaited(showPomodoroSettings(context, ref));
+        if (v == 'stats') unawaited(showPomodoroStats(context));
       },
       itemBuilder: (_) => [
         const PopupMenuItem(enabled: false, child: Text('Theme')),
@@ -432,6 +435,8 @@ class _SettingsButton extends ConsumerWidget {
             'Compact mode shortcut: ${ref.watch(compactProvider).hotkey}…',
           ),
         ),
+        const PopupMenuItem(value: 'pomodoro', child: Text('Pomodoro…')),
+        const PopupMenuItem(value: 'stats', child: Text('Pomodoro stats…')),
       ],
     );
   }

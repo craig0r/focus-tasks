@@ -140,3 +140,31 @@ SettingsCompanion settingToRow(Setting s, {bool dirty = true}) =>
       dirty: Value(dirty),
       value: Value(s.value),
     );
+
+PomodoroSession pomodoroFromRow(PomodoroSessionRow r) => PomodoroSession(
+  _meta(r.id, r.createdAt, r.updatedAt, r.deleted, r.serverSeq),
+  taskId: r.taskId,
+  kind: PomodoroKind.values.asNameMap()[r.kind] ?? PomodoroKind.work,
+  startedAt: DateTime.parse(r.startedAt).toUtc(),
+  endedAt: _parseUtc(r.endedAt),
+  plannedSeconds: r.plannedSeconds,
+  completed: r.completed,
+);
+
+PomodoroSessionsCompanion pomodoroToRow(
+  PomodoroSession s, {
+  bool dirty = true,
+}) => PomodoroSessionsCompanion(
+  id: Value(s.id),
+  createdAt: Value(utcString(s.meta.createdAt)),
+  updatedAt: Value(s.meta.updatedAt.toString()),
+  deleted: Value(s.meta.deleted),
+  serverSeq: Value(s.meta.serverSeq),
+  dirty: Value(dirty),
+  taskId: Value(s.taskId),
+  kind: Value(s.kind.name),
+  startedAt: Value(utcString(s.startedAt)),
+  endedAt: Value(_utc(s.endedAt)),
+  plannedSeconds: Value(s.plannedSeconds),
+  completed: Value(s.completed),
+);

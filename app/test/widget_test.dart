@@ -13,6 +13,7 @@ import 'package:focus_tasks/data/db/mappers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
+import 'package:focus_tasks/providers/shell_providers.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
 import 'fakes.dart';
@@ -53,6 +54,7 @@ Future<void> boot(WidgetTester tester) async {
         focusWindowProvider.overrideWithValue(() async {}),
         windowControllerProvider.overrideWithValue(window),
         globalHotkeysProvider.overrideWithValue(hotkeys),
+        desktopShellProvider.overrideWithValue(FakeShell()),
       ],
       child: const FocusTasksApp(),
     ),
@@ -360,5 +362,44 @@ void main() {
     expect(window.compactStyle, isFalse);
     expect(find.byKey(const Key('detail-title')), findsOneWidget);
     expect(t.title, 'Write report');
+  });
+
+  testWidgets('Pomodoro: start, count down display, stop', (tester) async {
+    await boot(tester);
+    expect(find.text('Start focus'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pomodoro-start')));
+    await flush(tester);
+    expect(find.byKey(const Key('pomodoro-countdown')), findsOneWidget);
+    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('Focus'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pomodoro-stop')));
+    await flush(tester);
+    expect(find.byKey(const Key('pomodoro-countdown')), findsNothing);
+    expect(find.text('Start focus'), findsOneWidget);
+  });
+
+  testWidgets('Pomodoro: start from a task row and see it in compact mode', (
+    tester,
+  ) async {
+    await boot(tester);
+    await typeQuickAdd(tester, 'Write report');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Start a Pomodoro for this task'));
+    await flush(tester);
+    expect(find.text('Focus · Write report'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('enter-compact')));
+    await flush(tester);
+    expect(find.byKey(const Key('compact-title')), findsOneWidget);
+    expect(find.text('Focus · Write report'), findsOneWidget);
+    expect(find.text('25:00'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pomodoro-skip')));
+    await flush(tester);
+    expect(find.text('Short break'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
   });
 }

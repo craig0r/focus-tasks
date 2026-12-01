@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/providers/pomodoro_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/format.dart';
@@ -213,6 +214,16 @@ class _TileBody extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (!task.isCompleted)
+                IconButton(
+                  tooltip: 'Start a Pomodoro for this task',
+                  icon: const Icon(Icons.timer_outlined, size: 20),
+                  onPressed: () => unawaited(
+                    ref
+                        .read(pomodoroProvider.notifier)
+                        .startFocus(taskId: task.id),
+                  ),
+                ),
               IconButton(
                 tooltip: task.important
                     ? 'Remove importance'

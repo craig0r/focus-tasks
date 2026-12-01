@@ -8,6 +8,7 @@ import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:focus_tasks/ui/list_style.dart';
+import 'package:focus_tasks/ui/pomodoro_bar.dart';
 import 'package:focus_tasks/ui/quick_add_field.dart';
 import 'package:focus_tasks/ui/undo.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
@@ -48,7 +49,10 @@ class _CompactViewState extends ConsumerState<CompactView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(view: view, selection: selection),
-          // Milestone 6: running Pomodoro countdown and controls go here.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 6, 8, 0),
+            child: PomodoroBar(compact: true),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
             child: QuickAddField(

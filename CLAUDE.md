@@ -18,7 +18,7 @@ A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a bu
 | State | Riverpod | |
 | Local DB | SQLite via `drift` | Same schema shared conceptually with server |
 | Window control | `window_manager` (0.7+, native API) | Always-on-top, frameless, size/position, opacity, taskbar progress. 0.7 is built on `nativeapi`: use `WindowManager.instance.getCurrent()` and `Window` properties (`isAlwaysOnTop`, `opacity`, `setFrameless`, …), **not** the deprecated `legacy.dart` `windowManager`. Taskbar progress is on `Application.instance`. `nativeapi` also offers tray, global shortcuts, notifications and launch-at-login, so evaluate it before adding `tray_manager`/`hotkey_manager` |
-| Tray | `tray_manager` | Tray icon + countdown tooltip |
+| Tray | `nativeapi` `TrayIcon` (swapped from `tray_manager` in Milestone 6) | Icon drawn at runtime with `dart:ui` and passed via `Image.fromBase64` (no icon files). Tooltip shows the countdown. Context menu on right-click. Closing the window hides it to the tray. All in `NativeDesktopShell` (`app/lib/services/desktop_shell.dart`) behind the `DesktopShell` interface (fake in tests) |
 | Notifications | `flutter_local_notifications` (23+, Windows via `flutter_local_notifications_windows`) | Chosen in Milestone 4: Windows toasts with action buttons, works unpackaged (AUMID + GUID in `LocalReminderNotifier`), also covers Linux and Android |
 | Global hotkey | `nativeapi` `ShortcutManager` (swapped from `hotkey_manager` in Milestone 5) | Already a dependency via window_manager. Accelerators like `Ctrl+Alt+T`; validate with `isValidAccelerator` and check `isAvailable`. Import `package:nativeapi/nativeapi.dart` with a prefix (`as na`): its names clash with Flutter's |
 | Secrets | `flutter_secure_storage` | Sync token → Windows Credential Manager |
@@ -34,6 +34,8 @@ Flutter 3.50+ ships Material as the `material_ui` package: import `package:mater
 - Don't put widgets with `onDoubleTap` around buttons. A parent double-tap recogniser holds child taps until the double-tap timeout (~300 ms lag, and taps never resolve in widget tests). window_manager's `DragToMoveArea` has one, which also maximises on double-click, so the compact header uses its own pan-only drag grip.
 - Don't `await` a `StreamSubscription.cancel()` on a broadcast stream in a user flow: it stalled leaving compact mode. Fire and forget.
 - nativeapi `Window.bounds = …` in one call mis-placed a large window being shrunk into a corner. `NativeWindowController` sets size, then position, and ignores move events for 600 ms after its own placement.
+- nativeapi reports the title-bar close / Alt+F4 (`WM_SYSCOMMAND SC_CLOSE`) as a cancelable `WindowCloseRequestedEvent`. A raw posted `WM_CLOSE` is not intercepted and closes the app. When testing close-to-tray from outside, send `SC_CLOSE` to the window.
+- Don't trust Riverpod `state` for "what's running" inside a multi-step async action: it may not reflect a write made moments ago. Pomodoro start/stop/skip query the database (`runningSession(await repo.all())`).
 - Widget tests with drift: create the in-memory database and do all database work inside the test's fake-async zone (no `tester.runAsync`). Await database futures by pumping (`settle()` in `test/widget_test.dart`), read with one-off `get()` queries (not `watch().first`), and pump about 1 s before and after `db.close()`.
 
 Verify current package versions and platform support with `flutter pub outdated` / pub.dev before adding; swap a package if it's unmaintained, and note the swap in this file.
@@ -213,6 +215,16 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Notifications at session end; tray tooltip shows countdown; Windows taskbar progress bar via `window_manager`
 - Stats view: pomodoros per day / per task / per list
 
+**Decisions made while implementing (Milestone 6):**
+- **Session rules:** completed sessions end at `started_at + planned_seconds`, even if noticed later; stopped or skipped sessions end now with `completed = false`. Only completed focus sessions count towards stats and the long-break cycle.
+- **Cycle:** a long break follows every `cycles_before_long_break`-th completed focus session in a row. A run resets after a long break or a gap of more than 2 h.
+- **Stop vs skip:** Stop abandons and next suggests focus again. Skip abandons and immediately starts what follows (break after focus, focus after a break).
+- **Tasks:** breaks have no `task_id`; the next focus session carries the last focus session's task.
+- **Late sessions:** a session that ran out more than 5 min ago (app closed or PC asleep) is closed quietly, with no toast and no auto-start.
+- **Settings:** synced keys `pomodoro.work_minutes`, `pomodoro.short_break_minutes`, `pomodoro.long_break_minutes`, `pomodoro.cycles_before_long_break`, `pomodoro.auto_start`.
+- **Toast arguments:** `pomodoro:next|stop|open`. The reminder service owns the notification plugin's single click handler and forwards `pomodoro:*` to `PomodoroController.handleActivation`.
+- **Close to tray:** always on when the tray exists. Quit lives in the tray menu. A first-time toast explains it (local flag `tray.hint_shown`).
+
 ### Compact always-on-top mode (Windows first)
 - Toggle via button, tray menu, and global hotkey (default `Ctrl+Alt+T`, configurable)
 - Small frameless window (default ~320×480), resizable, draggable by a slim header
@@ -311,7 +323,9 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Real reminder toast confirmed on Windows by the owner — 2026-12-01
 - [x] Milestone 5 (Compact always-on-top mode) — 2026-12-01
 - [ ] Manually try compact mode: Ctrl+Alt+T in and out, drag the grip near a corner (it should snap), change monitors, pin/opacity. The automated check covered `--compact` placement only.
-- [ ] **Next: Milestone 6 (Pomodoro)**: timer, tray (evaluate `nativeapi` `TrayManager` before adding `tray_manager`), taskbar progress (`Application.instance`), notifications, stats, plus the compact-view countdown slot and tray compact toggle.
+- [x] Milestone 6 (Pomodoro) — 2026-12-01
+- [ ] Manually check Pomodoro on the desktop: the tray icon changes colour and its tooltip counts down, the taskbar shows progress, a 1-minute focus session (set Focus to 1 in Pomodoro settings) ends with a toast whose button starts the break, the tray menu works, and closing the window keeps it in the tray.
+- [ ] **Next: Milestone 7 (Sync server + client sync)**: needs the homelab host and subdomain decided first (item below).
 - [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 

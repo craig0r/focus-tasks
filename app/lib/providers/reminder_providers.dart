@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/providers/pomodoro_providers.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/services/reminder_notifier.dart';
 import 'package:focus_tasks/services/reminder_service.dart';
@@ -40,6 +41,8 @@ final reminderServiceProvider = Provider<ReminderService>((ref) {
       ref.read(selectionProvider.notifier).select(ListSelection(task.listId));
       ref.read(selectedTaskIdProvider.notifier).select(taskId);
     },
+    onOtherActivation: (argument) =>
+        ref.read(pomodoroProvider.notifier).handleActivation(argument),
   );
   unawaited(service.start());
   ref.onDispose(service.dispose);
