@@ -1,5 +1,19 @@
 # Changelog
 
+## Milestone 3 — Local app, Windows (2026-12-01)
+
+- **Storage:** drift database with every §3 table, sync columns and the client-only `dirty` flag, plus an unsynced `local_settings` table for the HLC node id and state. It lives in `%APPDATA%\dev.focustasks\focus_tasks\`.
+- **Repositories (tasks/steps, lists/groups, settings):** each write stamps a fresh HLC and marks the row dirty. Deletes are soft. Deleting a list deletes its tasks; deleting a group ungroups its lists. A default "Tasks" list is created on first run.
+- **`core` additions:** smart-list membership, Planned buckets, sorting, search, My Day suggestions, fractional ordering, and `copyWith` on models. `Clock.atLocal` now returns a plain UTC `DateTime`.
+- **UI:** a three-pane layout (sidebar, task list, detail).
+  - **Lists:** smart lists with counts, lists and groups with emoji and theme colour, a per-view sort menu and a show/hide-completed toggle.
+  - **My Day:** a date header and a Suggestions panel.
+  - **Detail pane:** steps, My Day, reminder, due date, repeat, list, notes and delete.
+  - **Search:** across titles, notes and steps.
+- **Quick-add:** uses `TaskParser` with inline highlights and a preview chip. Clicking a highlight, or pressing Backspace right after it is recognised, keeps the phrase as text.
+- **Interaction:** drag-and-drop to reorder (manual sort), and dragging a task onto a list, My Day or Important. Shortcuts: Ctrl+N, Ctrl+F, Ctrl+D, Ctrl+T, Ctrl+Enter and Del. Undo snackbars for complete, delete and move. Light/dark/system theme and a Sunday/Monday week start.
+- **Tests:** core 229, server 2, app 18 (11 repository tests on in-memory SQLite and 7 widget tests driving the real UI).
+
 ## Milestone 2 — NL parser (2026-11-30)
 
 - `Clock` is now zone-aware: `location` (default America/Toronto, via the `timezone` package), plus `today()`, `nowLocal()` and `atLocal()`. `FixedClock.local(...)` freezes wall time in a zone.

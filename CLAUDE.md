@@ -27,6 +27,12 @@ A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a bu
 
 Flutter 3.50+ ships Material as the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`. Dart 3.14's lints prefer `new(...)` / `factory name(...)` constructor syntax; `dart fix --apply` converts it.
 
+**Flutter gotchas found so far:**
+- `material_ui` also exports a `Step` (the Stepper widget). In files that use `core`'s `Step`, import `package:material_ui/material_ui.dart` with `hide Step` (or `show` what you need).
+- Riverpod 3 family types (`ProviderFamily`, `StreamProviderFamily`, …) come from `package:flutter_riverpod/misc.dart`. Never import `riverpod/src/...`, even if `dart fix` suggests it.
+- Drift code is generated: after changing `app/lib/data/db/database.dart`, run `cd app; dart run build_runner build`. The generated `database.g.dart` is committed.
+- Widget tests with drift: create the in-memory database and do all database work inside the test's fake-async zone (no `tester.runAsync`). Await database futures by pumping (`settle()` in `test/widget_test.dart`), read with one-off `get()` queries (not `watch().first`), and pump about 1 s before and after `db.close()`.
+
 Verify current package versions and platform support with `flutter pub outdated` / pub.dev before adding; swap a package if it's unmaintained, and note the swap in this file.
 
 ---
@@ -179,6 +185,15 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Undo for complete/delete/move
 - Import from Microsoft To Do (see §7)
 
+**Decisions made while implementing (Milestone 3):**
+- **App layering:** `app/lib/data/` holds drift (`db/`) and repositories that return `core` models. `app/lib/providers/` holds Riverpod providers plus `TaskActions`, the user-level operations that return `UndoAction`s. `app/lib/ui/` holds widgets only.
+- **Smart-list membership:** My Day and All include completed tasks, in a collapsible Completed section. Important and Planned show only open tasks.
+- **Quick-add destinations:** from a smart list, a new task goes to the default list (the synced setting `default_list_id`, first-run "Tasks"). My Day sets `my_day_date`, Important sets the star, Planned sets due today unless the parser found a date.
+- **Ordering:** new tasks go to the top of their list (`sort_order` below the minimum). Manual reorder uses fractional ordering and renumbers the list when the gap runs out. Drag-to-reorder is offered only in user lists with Custom order.
+- **View options:** sort mode and show-completed for smart lists are synced settings (`sort_mode.<smartList>`, `show_completed.<smartList>`). User lists store them on the list row.
+- **Undo:** for complete, delete and move. It restores the earlier snapshot with a fresh HLC (so undo syncs as a normal edit). Deleting a list asks for confirmation instead of offering undo, and the default list cannot be deleted.
+- **Shortcut scope:** Del deletes the selected task only when focus isn't in a text field.
+
 ### Pomodoro
 - Start from any task (button on task row and in task detail) or standalone
 - Configurable work / short break / long break lengths and cycles before long break (defaults 25 / 5 / 15 / 4)
@@ -273,7 +288,8 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [ ] endpoint security software folder exclusions in place (first Windows debug build took ~55 s, which is acceptable)
 - [x] Milestone 1 (Scaffold) — 2026-11-30
 - [x] Milestone 2 (NL parser) — 2026-11-30
-- [ ] **Next: Milestone 3 (Local app, Windows)**
+- [x] Milestone 3 (Local app, Windows) — 2026-12-01
+- [ ] **Next: Milestone 4 (Reminders & recurrence)**: native notifications, snooze, and completing a recurring task creates the next instance (`Rrule` next-occurrence logic in `core`).
 - [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 
