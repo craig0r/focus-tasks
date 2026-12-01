@@ -20,7 +20,7 @@ A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a bu
 | Window control | `window_manager` (0.7+, native API) | Always-on-top, frameless, size/position, opacity, taskbar progress. 0.7 is built on `nativeapi`: use `WindowManager.instance.getCurrent()` and `Window` properties (`isAlwaysOnTop`, `opacity`, `setFrameless`, …), **not** the deprecated `legacy.dart` `windowManager`. Taskbar progress is on `Application.instance`. `nativeapi` also offers tray, global shortcuts, notifications and launch-at-login, so evaluate it before adding `tray_manager`/`hotkey_manager` |
 | Tray | `tray_manager` | Tray icon + countdown tooltip |
 | Notifications | `flutter_local_notifications` (23+, Windows via `flutter_local_notifications_windows`) | Chosen in Milestone 4: Windows toasts with action buttons, works unpackaged (AUMID + GUID in `LocalReminderNotifier`), also covers Linux and Android |
-| Global hotkey | `hotkey_manager` | Quick add + toggle compact mode |
+| Global hotkey | `nativeapi` `ShortcutManager` (swapped from `hotkey_manager` in Milestone 5) | Already a dependency via window_manager. Accelerators like `Ctrl+Alt+T`; validate with `isValidAccelerator` and check `isAvailable`. Import `package:nativeapi/nativeapi.dart` with a prefix (`as na`): its names clash with Flutter's |
 | Secrets | `flutter_secure_storage` | Sync token → Windows Credential Manager |
 | Server | Dart + `shelf` + `shelf_router` + `drift`/`sqlite3` | Shares models and validation with the app via `packages/core` |
 | Deploy | Docker image, SQLite file on a volume | Behind reverse proxy; server itself speaks plain HTTP |
@@ -31,6 +31,9 @@ Flutter 3.50+ ships Material as the `material_ui` package: import `package:mater
 - `material_ui` also exports a `Step` (the Stepper widget). In files that use `core`'s `Step`, import `package:material_ui/material_ui.dart` with `hide Step` (or `show` what you need).
 - Riverpod 3 family types (`ProviderFamily`, `StreamProviderFamily`, …) come from `package:flutter_riverpod/misc.dart`. Never import `riverpod/src/...`, even if `dart fix` suggests it.
 - Drift code is generated: after changing `app/lib/data/db/database.dart`, run `cd app; dart run build_runner build`. The generated `database.g.dart` is committed.
+- Don't put widgets with `onDoubleTap` around buttons. A parent double-tap recogniser holds child taps until the double-tap timeout (~300 ms lag, and taps never resolve in widget tests). window_manager's `DragToMoveArea` has one, which also maximises on double-click, so the compact header uses its own pan-only drag grip.
+- Don't `await` a `StreamSubscription.cancel()` on a broadcast stream in a user flow: it stalled leaving compact mode. Fire and forget.
+- nativeapi `Window.bounds = …` in one call mis-placed a large window being shrunk into a corner. `NativeWindowController` sets size, then position, and ignores move events for 600 ms after its own placement.
 - Widget tests with drift: create the in-memory database and do all database work inside the test's fake-async zone (no `tester.runAsync`). Await database futures by pumping (`settle()` in `test/widget_test.dart`), read with one-off `get()` queries (not `watch().first`), and pump about 1 s before and after `db.close()`.
 
 Verify current package versions and platform support with `flutter pub outdated` / pub.dev before adding; swap a package if it's unmaintained, and note the swap in this file.
@@ -217,6 +220,13 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Shows one chosen list (default My Day), quick-add field with NL parsing, check-off, and the running Pomodoro countdown + controls
 - Remembers position/size per monitor configuration (device-local setting); snaps to screen corners; clamps on-screen if a monitor disconnects
 - Implement with `window_manager` (`setAlwaysOnTop`, `setAsFrameless`, `setSize`, `setPosition`, `setOpacity`)
+- **Decisions made while implementing (Milestone 5):**
+  - **Single window:** compact mode reshapes the one app window (no second window). `CompactController` (`app/lib/providers/compact_providers.dart`) owns the switch. `WindowController`/`GlobalHotkeys` wrap the native APIs so tests use fakes (`app/test/fakes.dart`).
+  - **Storage:** device-local `compact.pinned`, `compact.opacity`, `hotkey.compact`, `window.normal_bounds`, and `compact.bounds.<displayConfigKey>` (one per monitor arrangement). Synced: `compact_list` (`smart:<name>` / `list:<id>`). A deleted list falls back to My Day.
+  - **Placement:** default bottom-right of the primary work area, 16 px margin. After a move settles (400 ms) it snaps within 24 px of an edge and is clamped on-screen. Opacity never goes below 30 %.
+  - **Header:** a pan-only drag grip plus the empty header space (no double-tap, see gotchas). Double-click a task *title* to open it in the full window.
+  - **Launch flag:** `--compact` starts in compact mode.
+  - **Deferred:** the tray toggle and the Pomodoro countdown slot in the compact view come with Milestone 6.
 - **Linux note:** works on X11 via `window_manager`. On Wayland, apps can't force always-on-top; document compositor rules instead (e.g. Hyprland `windowrule` with `float` + `pin` matched on the app class). Set a stable app class/ID so such rules are easy.
 
 ### Out of scope (for now)
@@ -298,8 +308,10 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 2 (NL parser) — 2026-11-30
 - [x] Milestone 3 (Local app, Windows) — 2026-12-01
 - [x] Milestone 4 (Reminders & recurrence) — 2026-12-01, except one open check below
-- [ ] Manually confirm a real reminder toast on Windows: add a task "Test at <2 min from now>", wait, and try its Complete/Snooze buttons. If no toast appears, check Windows notification settings and Do Not Disturb first.
-- [ ] **Next: Milestone 5 (Compact always-on-top mode)**: use window_manager 0.7's native `Window` API.
+- [x] Real reminder toast confirmed on Windows by the owner — 2026-12-01
+- [x] Milestone 5 (Compact always-on-top mode) — 2026-12-01
+- [ ] Manually try compact mode: Ctrl+Alt+T in and out, drag the grip near a corner (it should snap), change monitors, pin/opacity. The automated check covered `--compact` placement only.
+- [ ] **Next: Milestone 6 (Pomodoro)**: timer, tray (evaluate `nativeapi` `TrayManager` before adding `tray_manager`), taskbar progress (`Application.instance`), notifications, stats, plus the compact-view countdown slot and tray compact toggle.
 - [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 

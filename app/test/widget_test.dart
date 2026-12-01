@@ -10,22 +10,16 @@ import 'package:focus_tasks/app.dart';
 import 'package:focus_tasks/data/app_services.dart';
 import 'package:focus_tasks/data/db/database.dart';
 import 'package:focus_tasks/data/db/mappers.dart';
+import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
-import 'package:focus_tasks/services/reminder_notifier.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
-/// No native notifications in widget tests.
-class _SilentNotifier implements ReminderNotifier {
-  @override
-  Future<void> init(void Function(String argument) onActivate) async {}
-  @override
-  Future<void> show(ReminderToast toast) async {}
-  @override
-  Future<void> cancel(String taskId) async {}
-}
+import 'fakes.dart';
 
 late AppDatabase db;
+late FakeWindow window;
+late FakeHotkeys hotkeys;
 late AppServices services;
 
 /// Wed 2 Dec 2026, 10:00 in Toronto.
@@ -37,6 +31,8 @@ Future<void> boot(WidgetTester tester) async {
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  window = FakeWindow();
+  hotkeys = FakeHotkeys();
   db = AppDatabase(NativeDatabase.memory());
   services = await AppServices.open(db, clock);
   addTearDown(() async {
@@ -53,8 +49,10 @@ Future<void> boot(WidgetTester tester) async {
     ProviderScope(
       overrides: [
         servicesProvider.overrideWithValue(services),
-        reminderNotifierProvider.overrideWithValue(_SilentNotifier()),
+        reminderNotifierProvider.overrideWithValue(SilentNotifier()),
         focusWindowProvider.overrideWithValue(() async {}),
+        windowControllerProvider.overrideWithValue(window),
+        globalHotkeysProvider.overrideWithValue(hotkeys),
       ],
       child: const FocusTasksApp(),
     ),
@@ -88,6 +86,16 @@ Future<T> settle<T>(WidgetTester tester, Future<T> future) async {
   if (!done) throw StateError('Future did not complete');
   if (error != null) Error.throwWithStackTrace(error!, stack!);
   return value;
+}
+
+/// Pumps for a while so multi-step async work (several database round
+/// trips, e.g. leaving compact mode) can finish; `pumpAndSettle` stops as
+/// soon as no frame is scheduled.
+Future<void> flush(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pumpAndSettle();
 }
 
 /// Live (not deleted) tasks via a one-off query. (`watchAll().first` would
@@ -269,5 +277,88 @@ void main() {
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(find.byKey(const Key('quick-add')));
     expect(field.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('compact mode: shows My Day, quick-adds and checks off', (
+    tester,
+  ) async {
+    await boot(tester);
+    await tester.tap(find.byKey(const Key('enter-compact')));
+    await flush(tester);
+
+    expect(window.compactStyle, isTrue);
+    expect(find.byKey(const Key('compact-title')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('compact-title'))).data,
+      'My Day',
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('quick-add')),
+      'Stretch at 4pm',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final added = (await allTasks(tester)).single;
+    expect(added.title, 'Stretch');
+    expect(added.isInMyDay(LocalDate(2026, 12, 2)), isTrue);
+    expect(added.reminderAt, clock.atLocal(LocalDate(2026, 12, 2), 16));
+    expect(find.text('Stretch'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mark as completed'));
+    await tester.pumpAndSettle();
+    expect((await allTasks(tester)).single.isCompleted, isTrue);
+    expect(find.text('All done'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('compact-exit')));
+    await flush(tester);
+    expect(window.compactStyle, isFalse);
+    expect(find.byKey(const Key('view-title')), findsOneWidget);
+  });
+
+  testWidgets('compact mode: pin toggle and the global hotkey', (tester) async {
+    await boot(tester);
+    hotkeys.press(defaultCompactHotkey);
+    await flush(tester);
+    expect(find.byKey(const Key('compact-title')), findsOneWidget);
+    expect(window.alwaysOnTop, isTrue);
+
+    await tester.tap(find.byKey(const Key('compact-pin')));
+    await tester.pumpAndSettle();
+    expect(window.alwaysOnTop, isFalse);
+
+    await tester.drag(find.byIcon(Icons.drag_indicator), const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(window.dragCount, 1, reason: 'grip starts a native drag');
+
+    hotkeys.press(defaultCompactHotkey);
+    await flush(tester);
+    expect(find.byKey(const Key('view-title')), findsOneWidget);
+  });
+
+  testWidgets('compact mode: double-click opens the task in the full window', (
+    tester,
+  ) async {
+    await boot(tester);
+    final listId = await settle(tester, services.ensureDefaultList());
+    final t = await settle(
+      tester,
+      services.tasks.create(
+        listId: listId,
+        title: 'Write report',
+        myDayDate: LocalDate(2026, 12, 2),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('enter-compact')));
+    await flush(tester);
+
+    await tester.tap(find.text('Write report'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Write report'));
+    await flush(tester);
+
+    expect(window.compactStyle, isFalse);
+    expect(find.byKey(const Key('detail-title')), findsOneWidget);
+    expect(t.title, 'Write report');
   });
 }

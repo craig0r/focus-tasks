@@ -80,9 +80,20 @@ Set<DismissedPhrase> relocateDismissed(
 }
 
 class QuickAddField extends ConsumerStatefulWidget {
-  const new({required this.focusNode, super.key});
+  const new({
+    required this.focusNode,
+    this.selection,
+    this.compact = false,
+    super.key,
+  });
 
   final FocusNode focusNode;
+
+  /// Which view new tasks are added to; the main pane's when null.
+  final Selection? selection;
+
+  /// Shorter hint and no help text, for the compact window.
+  final bool compact;
 
   @override
   ConsumerState<QuickAddField> createState() => _QuickAddFieldState();
@@ -162,7 +173,9 @@ class _QuickAddFieldState extends ConsumerState<QuickAddField> {
   Future<void> _submit() async {
     final parsed = _parsed;
     if (parsed == null) return;
-    final view = ref.read(taskViewProvider);
+    final view = widget.selection == null
+        ? ref.read(taskViewProvider)
+        : ref.read(taskViewForProvider(widget.selection!));
     final created = await ref.read(taskActionsProvider).quickAdd(parsed, view);
     if (created == null || !mounted) return;
     _controller.clear();
@@ -196,7 +209,10 @@ class _QuickAddFieldState extends ConsumerState<QuickAddField> {
             onTap: _onTap,
             onSubmitted: (_) => unawaited(_submit()),
             decoration: InputDecoration(
-              hintText: 'Add a task — try "Call mom tomorrow at 3pm!"',
+              hintText: widget.compact
+                  ? 'Add a task'
+                  : 'Add a task — try "Call mom tomorrow at 3pm!"',
+              isDense: widget.compact,
               prefixIcon: const Icon(Icons.add),
               filled: true,
               border: OutlineInputBorder(
@@ -219,11 +235,12 @@ class _QuickAddFieldState extends ConsumerState<QuickAddField> {
                   label: Text(preview),
                   visualDensity: VisualDensity.compact,
                 ),
-                Text(
-                  'Click a highlight or press Backspace to keep it as text',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
+                if (!widget.compact)
+                  Text(
+                    'Click a highlight or press Backspace to keep it as text',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
               ],
             ),
           ),

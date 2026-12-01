@@ -1,5 +1,18 @@
 # Changelog
 
+## Milestone 5 — Compact always-on-top mode (2026-12-01)
+
+- **`core` geometry:** `Box`, `displayConfigKey`, default bottom-right placement, snapping to edges and corners (24 px), and clamping on-screen (a window left on a disconnected monitor moves to the primary).
+- **Compact window:** frameless, 320×480 by default, resizable down to 240×280, pinned on top by default, with an opacity slider (30–100 %).
+  - **Header:** a drag grip, list picker (My Day, Important, Planned, All, or any list; synced), pin and expand.
+  - **Body:** quick-add with full NL parsing and check-off with undo. Double-clicking a task title opens it in the full window.
+- **Toggle:** a sidebar button, the global hotkey Ctrl+Alt+T (configurable under Settings, validated, keeps the old one if invalid or taken), and the `--compact` launch flag. The tray toggle comes with Milestone 6.
+- **Window memory:** position and size are remembered per monitor arrangement (device-local) and snapped/clamped after each move. Leaving compact mode restores the normal window where it was.
+- **Platform APIs:** `window_manager` 0.7 native API and `nativeapi` (displays, global shortcuts). `hotkey_manager` is not needed.
+- **Fixed during real-window testing:** window_manager's `DragToMoveArea` delayed button taps by its double-tap timeout and would maximise on double-click, so it was replaced with a plain drag grip. A one-shot bounds set mis-placed the window (now resize, then move). Awaiting a subscription cancel stalled leaving compact mode.
+- **Tests:** core 265, server 2, app 39. Verified on Windows: `--compact` opens a 320×480 topmost frameless window in the primary's bottom-right corner, and the app's own placement is not saved as a user move.
+- **Not yet verified by hand:** toggling with Ctrl+Alt+T, dragging to snap, and leaving compact mode on the real desktop.
+
 ## Milestone 4 — Reminders & recurrence (2026-12-01)
 
 - **`core` recurrence:** `Rrule.nextAfter` handles daily/weekly (incl. several days and every-N-weeks)/monthly (month-end clamping, or BYMONTHDAY skipping short months)/yearly. `nextInstance` keeps a reminder's local wall time across DST and keeps any offset from the due date. `stepsForNextInstance` copies steps as incomplete. `dueReminders`, `staleReminders` and `nextReminderAfter` decide what to notify.

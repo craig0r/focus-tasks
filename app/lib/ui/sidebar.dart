@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
@@ -199,6 +200,14 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   ),
                 ),
                 IconButton(
+                  key: const Key('enter-compact'),
+                  tooltip:
+                      'Compact mode (${ref.watch(compactProvider).hotkey})',
+                  icon: const Icon(Icons.picture_in_picture_alt_outlined),
+                  onPressed: () =>
+                      unawaited(ref.read(compactProvider.notifier).enter()),
+                ),
+                IconButton(
                   tooltip: 'New group',
                   icon: const Icon(Icons.create_new_folder_outlined),
                   onPressed: () => unawaited(_newGroup()),
@@ -385,6 +394,7 @@ class _SettingsButton extends ConsumerWidget {
         if (v.startsWith('week:')) {
           unawaited(actions.setWeekStart(int.parse(v.substring(5))));
         }
+        if (v == 'hotkey') unawaited(showHotkeyDialog(context, ref));
       },
       itemBuilder: (_) => [
         const PopupMenuItem(enabled: false, child: Text('Theme')),
@@ -415,7 +425,64 @@ class _SettingsButton extends ConsumerWidget {
           checked: weekStart == DateTime.monday,
           child: const Text('Monday'),
         ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'hotkey',
+          child: Text(
+            'Compact mode shortcut: ${ref.watch(compactProvider).hotkey}…',
+          ),
+        ),
       ],
     );
   }
+}
+
+/// Lets the user change the global compact-mode shortcut.
+Future<void> showHotkeyDialog(BuildContext context, WidgetRef ref) async {
+  final controller = TextEditingController(
+    text: ref.read(compactProvider).hotkey,
+  );
+  String? error;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Compact mode shortcut'),
+        content: TextField(
+          key: const Key('hotkey-field'),
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: 'Shortcut',
+            helperText: 'For example Ctrl+Alt+T or Ctrl+Shift+Space',
+            errorText: error,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final ok = await ref
+                  .read(compactProvider.notifier)
+                  .setHotkey(controller.text);
+              if (!context.mounted) return;
+              if (ok) {
+                Navigator.of(context).pop();
+              } else {
+                setState(
+                  () => error =
+                      'Not a valid shortcut, or another app already uses it',
+                );
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
 }
