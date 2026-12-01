@@ -13,3 +13,4 @@ export 'src/recurrence/rrule.dart';
 export 'src/reminders/reminders.dart';
 export 'src/sync/protocol.dart';
 export 'src/tasks/task_views.dart';
+export 'src/window/geometry.dart';
