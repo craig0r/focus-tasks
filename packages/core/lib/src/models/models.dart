@@ -5,6 +5,12 @@ enum SortMode { manual, due, importance, alpha, created }
 
 enum PomodoroKind { work, shortBreak, longBreak }
 
+/// Sentinel for `copyWith` parameters that may be set to null.
+const Object _unset = Object();
+
+T _or<T>(Object? value, T current) =>
+    identical(value, _unset) ? current : value as T;
+
 final class ListGroup extends SyncedRecord {
   const new(super.meta, {required this.name, required this.sortOrder});
 
@@ -22,6 +28,13 @@ final class ListGroup extends SyncedRecord {
 
   @override
   SyncTable get table => SyncTable.listGroups;
+
+  ListGroup copyWith({SyncMeta? meta, String? name, double? sortOrder}) =>
+      ListGroup(
+        meta ?? this.meta,
+        name: name ?? this.name,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
 
   @override
   Map<String, Object?> fieldsToJson() => {
@@ -68,6 +81,26 @@ final class TaskList extends SyncedRecord {
 
   @override
   SyncTable get table => SyncTable.lists;
+
+  TaskList copyWith({
+    SyncMeta? meta,
+    Object? groupId = _unset,
+    String? name,
+    Object? emoji = _unset,
+    Object? themeColor = _unset,
+    double? sortOrder,
+    bool? showCompleted,
+    SortMode? sortMode,
+  }) => TaskList(
+    meta ?? this.meta,
+    groupId: _or(groupId, this.groupId),
+    name: name ?? this.name,
+    emoji: _or(emoji, this.emoji),
+    themeColor: _or(themeColor, this.themeColor),
+    sortOrder: sortOrder ?? this.sortOrder,
+    showCompleted: showCompleted ?? this.showCompleted,
+    sortMode: sortMode ?? this.sortMode,
+  );
 
   @override
   Map<String, Object?> fieldsToJson() => {
@@ -137,6 +170,34 @@ final class Task extends SyncedRecord {
   @override
   SyncTable get table => SyncTable.tasks;
 
+  Task copyWith({
+    SyncMeta? meta,
+    String? listId,
+    String? title,
+    String? notes,
+    bool? important,
+    Object? completedAt = _unset,
+    Object? dueDate = _unset,
+    Object? reminderAt = _unset,
+    Object? recurrence = _unset,
+    Object? myDayDate = _unset,
+    double? sortOrder,
+    Object? source = _unset,
+  }) => Task(
+    meta ?? this.meta,
+    listId: listId ?? this.listId,
+    title: title ?? this.title,
+    notes: notes ?? this.notes,
+    important: important ?? this.important,
+    completedAt: _or(completedAt, this.completedAt),
+    dueDate: _or(dueDate, this.dueDate),
+    reminderAt: _or(reminderAt, this.reminderAt),
+    recurrence: _or(recurrence, this.recurrence),
+    myDayDate: _or(myDayDate, this.myDayDate),
+    sortOrder: sortOrder ?? this.sortOrder,
+    source: _or(source, this.source),
+  );
+
   @override
   Map<String, Object?> fieldsToJson() => {
     'list_id': listId,
@@ -180,6 +241,20 @@ final class Step extends SyncedRecord {
 
   @override
   SyncTable get table => SyncTable.steps;
+
+  Step copyWith({
+    SyncMeta? meta,
+    String? taskId,
+    String? title,
+    bool? completed,
+    double? sortOrder,
+  }) => Step(
+    meta ?? this.meta,
+    taskId: taskId ?? this.taskId,
+    title: title ?? this.title,
+    completed: completed ?? this.completed,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
 
   @override
   Map<String, Object?> fieldsToJson() => {
@@ -295,6 +370,9 @@ final class Setting extends SyncedRecord {
 
   @override
   SyncTable get table => SyncTable.settings;
+
+  Setting copyWith({SyncMeta? meta, String? value}) =>
+      Setting(meta ?? this.meta, value: value ?? this.value);
 
   @override
   Map<String, Object?> fieldsToJson() => {'value': value};

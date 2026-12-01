@@ -36,17 +36,27 @@ extension ClockLocal on Clock {
   /// Today's calendar date in [Clock.location].
   LocalDate today() => LocalDate.fromDateTime(nowLocal());
 
+  /// [instant] as wall time in [Clock.location] (for display).
+  DateTime localTime(DateTime instant) => tz.TZDateTime.from(instant, location);
+
   /// The UTC instant of wall time [hour]:[minute] on [date] in
   /// [Clock.location]. Nonexistent times (spring-forward gap) resolve as the
   /// tz database does: shifted forward by the gap.
-  DateTime atLocal(LocalDate date, int hour, [int minute = 0]) => tz.TZDateTime(
-    location,
-    date.year,
-    date.month,
-    date.day,
-    hour,
-    minute,
-  ).toUtc();
+  ///
+  /// Returns a plain UTC [DateTime] (not a `TZDateTime`), so it compares
+  /// equal to the same instant read back from storage.
+  DateTime atLocal(LocalDate date, int hour, [int minute = 0]) =>
+      DateTime.fromMillisecondsSinceEpoch(
+        tz.TZDateTime(
+          location,
+          date.year,
+          date.month,
+          date.day,
+          hour,
+          minute,
+        ).millisecondsSinceEpoch,
+        isUtc: true,
+      );
 }
 
 /// Real wall-clock time in a fixed zone (the app passes the user's setting).

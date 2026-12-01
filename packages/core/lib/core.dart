@@ -10,3 +10,4 @@ export 'src/models/synced_record.dart';
 export 'src/nlp/task_parser.dart';
 export 'src/recurrence/rrule.dart';
 export 'src/sync/protocol.dart';
+export 'src/tasks/task_views.dart';
