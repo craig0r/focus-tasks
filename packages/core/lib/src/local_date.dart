@@ -31,7 +31,7 @@ final class LocalDate implements Comparable<LocalDate> {
   final int month;
   final int day;
 
-  /// ISO weekday: Monday = 1 â€¦ Sunday = 7.
+  /// ISO weekday: Monday = 1 … Sunday = 7.
   int get weekday => _asUtc.weekday;
 
   DateTime get _asUtc => DateTime.utc(year, month, day);

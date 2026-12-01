@@ -1,4 +1,4 @@
-﻿import 'package:core/core.dart';
+import 'package:core/core.dart';
 import 'package:test/test.dart';
 
 SyncMeta _meta(String id, {bool deleted = false}) => SyncMeta(
@@ -16,7 +16,7 @@ void main() {
       _meta('l1'),
       groupId: 'g1',
       name: 'Errands',
-      emoji: 'ðŸ›’',
+      emoji: '🛒',
       themeColor: '#3366ff',
       sortOrder: 2.5,
       showCompleted: true,

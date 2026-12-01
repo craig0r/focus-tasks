@@ -1,4 +1,4 @@
-﻿import 'dart:math';
+import 'dart:math';
 
 import 'package:core/src/clock.dart';
 import 'package:uuid/data.dart';

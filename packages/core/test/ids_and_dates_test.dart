@@ -1,4 +1,4 @@
-﻿import 'dart:math';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:test/test.dart';

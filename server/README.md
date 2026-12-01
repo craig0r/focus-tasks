@@ -1,4 +1,4 @@
-﻿# server
+# server
 
 Focus Tasks sync server. See the root CLAUDE.md §4.
 
