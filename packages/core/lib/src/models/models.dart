@@ -341,6 +341,21 @@ final class PomodoroSession extends SyncedRecord {
   /// When the session is due to finish (timestamp-based, survives sleep).
   DateTime get plannedEnd => startedAt.add(Duration(seconds: plannedSeconds));
 
+  PomodoroSession copyWith({
+    SyncMeta? meta,
+    Object? taskId = _unset,
+    Object? endedAt = _unset,
+    bool? completed,
+  }) => PomodoroSession(
+    meta ?? this.meta,
+    taskId: _or(taskId, this.taskId),
+    kind: kind,
+    startedAt: startedAt,
+    plannedSeconds: plannedSeconds,
+    endedAt: _or(endedAt, this.endedAt),
+    completed: completed ?? this.completed,
+  );
+
   @override
   SyncTable get table => SyncTable.pomodoroSessions;
 
