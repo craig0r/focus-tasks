@@ -40,12 +40,21 @@ class TaskActions {
   }
 
   Future<UndoAction> setCompleted(Task task, {required bool completed}) async {
-    await _ref.read(tasksRepoProvider).setCompleted(task, completed: completed);
+    final repo = _ref.read(tasksRepoProvider);
+    final result = await repo.setCompleted(task, completed: completed);
+    final next = result.next;
     return UndoAction(
       completed
           ? 'Completed "${task.title}"'
           : 'Marked "${task.title}" not done',
-      () => _ref.read(tasksRepoProvider).save(task),
+      () async {
+        // Remove the instance completing created, then restore the original.
+        if (next != null) {
+          final current = await repo.byId(next.id);
+          if (current != null) await repo.delete(current);
+        }
+        await repo.save(task);
+      },
     );
   }
 

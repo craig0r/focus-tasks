@@ -54,10 +54,47 @@ void main() {
 
   test('complete and uncomplete', () async {
     final t = await s.tasks.create(listId: await defaultList(), title: 'x');
-    final done = await s.tasks.setCompleted(t, completed: true);
+    final done = (await s.tasks.setCompleted(t, completed: true)).task;
     expect(done.completedAt, clock.nowUtc());
-    final open = await s.tasks.setCompleted(done, completed: false);
+    final open = (await s.tasks.setCompleted(done, completed: false)).task;
     expect(open.completedAt, isNull);
+  });
+
+  test('completing a recurring task creates the next instance', () async {
+    final listId = await defaultList();
+    final created = await s.tasks.create(
+      listId: listId,
+      title: 'Standup',
+      dueDate: LocalDate(2026, 12, 2),
+      reminderAt: clock.atLocal(LocalDate(2026, 12, 2), 9, 30),
+      recurrence: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+      important: true,
+      myDayDate: LocalDate(2026, 12, 2),
+    );
+    final t = await s.tasks.save(created.copyWith(notes: 'agenda'));
+    final step = await s.tasks.addStep(t.id, 'blockers');
+    await s.tasks.saveStep(step.copyWith(completed: true));
+
+    final result = await s.tasks.setCompleted(t, completed: true);
+    final next = result.next!;
+    expect(result.task.recurrence, isNull, reason: 'series moves on');
+    expect(next.title, 'Standup');
+    expect(next.notes, 'agenda');
+    expect(next.important, isTrue);
+    expect(next.listId, listId);
+    expect(next.recurrence, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+    expect(next.dueDate, LocalDate(2026, 12, 3));
+    expect(next.reminderAt, clock.atLocal(LocalDate(2026, 12, 3), 9, 30));
+    expect(next.myDayDate, isNull, reason: 'My Day is not carried over');
+    expect(next.isCompleted, isFalse);
+    final nextSteps = await s.tasks.stepsOf(next.id);
+    expect(nextSteps.map((st) => (st.title, st.completed)), [
+      ('blockers', false),
+    ]);
+
+    // Completing the already-completed instance again creates nothing new.
+    final again = await s.tasks.setCompleted(result.task, completed: true);
+    expect(again.next, isNull);
   });
 
   test(

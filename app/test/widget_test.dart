@@ -11,7 +11,19 @@ import 'package:focus_tasks/data/app_services.dart';
 import 'package:focus_tasks/data/db/database.dart';
 import 'package:focus_tasks/data/db/mappers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/providers/reminder_providers.dart';
+import 'package:focus_tasks/services/reminder_notifier.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
+
+/// No native notifications in widget tests.
+class _SilentNotifier implements ReminderNotifier {
+  @override
+  Future<void> init(void Function(String argument) onActivate) async {}
+  @override
+  Future<void> show(ReminderToast toast) async {}
+  @override
+  Future<void> cancel(String taskId) async {}
+}
 
 late AppDatabase db;
 late AppServices services;
@@ -39,7 +51,11 @@ Future<void> boot(WidgetTester tester) async {
   });
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [servicesProvider.overrideWithValue(services)],
+      overrides: [
+        servicesProvider.overrideWithValue(services),
+        reminderNotifierProvider.overrideWithValue(_SilentNotifier()),
+        focusWindowProvider.overrideWithValue(() async {}),
+      ],
       child: const FocusTasksApp(),
     ),
   );
@@ -178,6 +194,30 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect((await allTasks(tester)).single.isCompleted, isFalse);
+  });
+
+  testWidgets('completing a recurring task creates the next; Undo removes it', (
+    tester,
+  ) async {
+    await boot(tester);
+    await typeQuickAdd(tester, 'Standup every weekday');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Mark as completed'));
+    await tester.pumpAndSettle();
+    var tasks = await allTasks(tester);
+    expect(tasks, hasLength(2));
+    final next = tasks.firstWhere((t) => !t.isCompleted);
+    expect(next.dueDate, LocalDate(2026, 12, 3), reason: 'Thu after Wed');
+    expect(next.recurrence, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    tasks = await allTasks(tester);
+    expect(tasks, hasLength(1));
+    expect(tasks.single.isCompleted, isFalse);
+    expect(tasks.single.recurrence, isNotNull);
   });
 
   testWidgets('delete from the detail pane, then Undo', (tester) async {

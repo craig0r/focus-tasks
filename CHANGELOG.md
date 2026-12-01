@@ -1,5 +1,16 @@
 # Changelog
 
+## Milestone 4 — Reminders & recurrence (2026-12-01)
+
+- **`core` recurrence:** `Rrule.nextAfter` handles daily/weekly (incl. several days and every-N-weeks)/monthly (month-end clamping, or BYMONTHDAY skipping short months)/yearly. `nextInstance` keeps a reminder's local wall time across DST and keeps any offset from the due date. `stepsForNextInstance` copies steps as incomplete. `dueReminders`, `staleReminders` and `nextReminderAfter` decide what to notify.
+- **Completing a recurring task** creates the next instance in the same transaction, matching To Do. It copies title, notes, steps (reset), list, importance and recurrence; My Day is not carried over. The completed instance drops its recurrence. Undo removes the new instance and restores the original.
+- **Reminders:** native notifications via `flutter_local_notifications` (Windows toasts, reminder scenario) with Complete, Snooze 10 min and Snooze 1 h buttons. Clicking a toast focuses the window and opens the task.
+- **Scheduling:** in-process, not handed to the OS. Reminders missed while the app was closed show as "Missed" on the next start if under 24 h old. Which reminders have fired is tracked per device in `local_settings`. Completing a task in the app clears its toast.
+- **Window control:** `window_manager` 0.7 with its native API, used here to focus the window.
+- **Fixed in `core`:** `FixedClock.local` now reports a plain UTC `DateTime`.
+- **Tests:** core 250, server 2, app 27 (reminder service, recurring completion in the repository and through the UI).
+- **Not yet verified:** a real toast appearing on the Windows desktop. Everything up to the plugin call is tested with a fake notifier.
+
 ## Milestone 3 — Local app, Windows (2026-12-01)
 
 - **Storage:** drift database with every §3 table, sync columns and the client-only `dirty` flag, plus an unsynced `local_settings` table for the HLC node id and state. It lives in `%APPDATA%\dev.focustasks\focus_tasks\`.

@@ -7,6 +7,10 @@ import 'package:focus_tasks/data/repositories/stamper.dart';
 /// A deleted task and its steps, enough to undo the delete.
 typedef DeletedTask = ({Task task, List<Step> steps});
 
+/// Result of completing a task: the saved task and, for a recurring task,
+/// the next instance that was created.
+typedef Completion = ({Task task, Task? next});
+
 /// Tasks and steps. Every write stamps a fresh HLC, marks the row dirty and
 /// soft-deletes instead of removing (CLAUDE.md §3).
 class TasksRepository {
@@ -93,8 +97,51 @@ class TasksRepository {
     return saved;
   });
 
-  Future<Task> setCompleted(Task task, {required bool completed}) =>
-      save(task.copyWith(completedAt: completed ? _clock.nowUtc() : null));
+  /// Marks [task] complete or not. Completing a recurring task also creates
+  /// the next instance (CLAUDE.md §3): same list, title, notes, importance
+  /// and recurrence, steps copied as incomplete, next due date and reminder
+  /// from the RRULE. The completed instance drops its recurrence, so the
+  /// series continues only in the new instance (un-completing it later can't
+  /// spawn a duplicate).
+  Future<Completion> setCompleted(Task task, {required bool completed}) =>
+      _db.transaction(() async {
+        if (!completed) {
+          return (
+            task: await save(task.copyWith(completedAt: null)),
+            next: null,
+          );
+        }
+        final dates = task.isCompleted ? null : nextInstance(task, _clock);
+        final saved = await save(
+          task.copyWith(
+            completedAt: _clock.nowUtc(),
+            recurrence: dates == null ? task.recurrence : null,
+          ),
+        );
+        if (dates == null) return (task: saved, next: null);
+
+        final next = Task(
+          _stamper.create(),
+          listId: task.listId,
+          title: task.title,
+          notes: task.notes,
+          important: task.important,
+          dueDate: dates.dueDate,
+          reminderAt: dates.reminderAt,
+          recurrence: task.recurrence,
+          sortOrder: task.sortOrder,
+        );
+        await _db.into(_db.tasks).insert(taskToRow(next));
+        for (final s in stepsForNextInstance(
+          await stepsOf(task.id),
+          next.id,
+          _stamper.create,
+        )) {
+          await _db.into(_db.steps).insert(stepToRow(s));
+        }
+        await _stamper.persist();
+        return (task: saved, next: next);
+      });
 
   /// Moves [task] to the top of [listId].
   Future<Task> move(Task task, String listId) async {

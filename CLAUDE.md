@@ -17,9 +17,9 @@ A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a bu
 | App | Flutter (stable channel), Dart 3 | One codebase for Windows/Linux/Android |
 | State | Riverpod | |
 | Local DB | SQLite via `drift` | Same schema shared conceptually with server |
-| Window control | `window_manager` | Always-on-top, frameless, size/position, opacity, taskbar progress |
+| Window control | `window_manager` (0.7+, native API) | Always-on-top, frameless, size/position, opacity, taskbar progress. 0.7 is built on `nativeapi`: use `WindowManager.instance.getCurrent()` and `Window` properties (`isAlwaysOnTop`, `opacity`, `setFrameless`, …), **not** the deprecated `legacy.dart` `windowManager`. Taskbar progress is on `Application.instance`. `nativeapi` also offers tray, global shortcuts, notifications and launch-at-login, so evaluate it before adding `tray_manager`/`hotkey_manager` |
 | Tray | `tray_manager` | Tray icon + countdown tooltip |
-| Notifications | `flutter_local_notifications` (Windows support) or `local_notifier` | Pick whichever is more reliable on Windows at implementation time |
+| Notifications | `flutter_local_notifications` (23+, Windows via `flutter_local_notifications_windows`) | Chosen in Milestone 4: Windows toasts with action buttons, works unpackaged (AUMID + GUID in `LocalReminderNotifier`), also covers Linux and Android |
 | Global hotkey | `hotkey_manager` | Quick add + toggle compact mode |
 | Secrets | `flutter_secure_storage` | Sync token → Windows Credential Manager |
 | Server | Dart + `shelf` + `shelf_router` + `drift`/`sqlite3` | Shares models and validation with the app via `packages/core` |
@@ -194,6 +194,14 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - **Undo:** for complete, delete and move. It restores the earlier snapshot with a fresh HLC (so undo syncs as a normal edit). Deleting a list asks for confirmation instead of offering undo, and the default list cannot be deleted.
 - **Shortcut scope:** Del deletes the selected task only when focus isn't in a text field.
 
+**Decisions made while implementing (Milestone 4):**
+- **Recurrence:** the next due date follows the completed instance's due date, even if it is still in the past (To Do behaviour), or follows today when there was none. Monthly/yearly without BYMONTHDAY clamp to the month end (so 31 Jan → 28 Feb → 28 Mar drifts). With BYMONTHDAY, short months are skipped. INTERVAL weeks count from Monday (RFC WKST=MO).
+- **Series ownership:** the completed instance loses its `recurrence`; only the newest open instance carries the series.
+- **Scheduling:** reminders are scheduled in-process (timer to the next reminder, capped at 1 min), not with OS-scheduled toasts. They therefore fire only while the app runs; the Milestone 6 tray keeps it running. Missed reminders under 24 h old show as "Missed" on start; older ones are marked handled silently.
+- **Fired state:** tracked per device in `local_settings` under `reminders_fired` (task id → reminderAt). A changed or snoozed reminder fires again.
+- **Snooze:** sets `reminder_at` to now + 10 min / 1 h. It is a synced edit, visible on other devices.
+- **Toast arguments:** `open:<id>`, `complete:<id>`, `snooze<minutes>:<id>`. Notification ids are FNV-1a of the task id.
+
 ### Pomodoro
 - Start from any task (button on task row and in task detail) or standalone
 - Configurable work / short break / long break lengths and cycles before long break (defaults 25 / 5 / 15 / 4)
@@ -289,7 +297,9 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 1 (Scaffold) — 2026-11-30
 - [x] Milestone 2 (NL parser) — 2026-11-30
 - [x] Milestone 3 (Local app, Windows) — 2026-12-01
-- [ ] **Next: Milestone 4 (Reminders & recurrence)**: native notifications, snooze, and completing a recurring task creates the next instance (`Rrule` next-occurrence logic in `core`).
+- [x] Milestone 4 (Reminders & recurrence) — 2026-12-01, except one open check below
+- [ ] Manually confirm a real reminder toast on Windows: add a task "Test at <2 min from now>", wait, and try its Complete/Snooze buttons. If no toast appears, check Windows notification settings and Do Not Disturb first.
+- [ ] **Next: Milestone 5 (Compact always-on-top mode)**: use window_manager 0.7's native `Window` API.
 - [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 
