@@ -7,4 +7,6 @@ export 'src/ids.dart';
 export 'src/local_date.dart';
 export 'src/models/models.dart';
 export 'src/models/synced_record.dart';
+export 'src/nlp/task_parser.dart';
+export 'src/recurrence/rrule.dart';
 export 'src/sync/protocol.dart';

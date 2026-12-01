@@ -39,7 +39,25 @@ final class LocalDate implements Comparable<LocalDate> {
   LocalDate addDays(int days) =>
       LocalDate.fromDateTime(DateTime.utc(year, month, day + days));
 
+  /// Adds calendar months, clamping the day to the target month's length
+  /// (31 Jan + 1 month = 28/29 Feb).
+  LocalDate addMonths(int months) {
+    final index = year * 12 + (month - 1) + months;
+    final y = index ~/ 12;
+    final m = index % 12 + 1;
+    final last = daysInMonth(y, m);
+    return LocalDate(y, m, day > last ? last : day);
+  }
+
+  LocalDate addYears(int years) => addMonths(years * 12);
+
   int daysUntil(LocalDate other) => other._asUtc.difference(_asUtc).inDays;
+
+  static int daysInMonth(int year, int month) =>
+      DateTime.utc(year, month + 1, 0).day;
+
+  static bool isValid(int year, int month, int day) =>
+      month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 
   @override
   int compareTo(LocalDate other) => _asUtc.compareTo(other._asUtc);

@@ -126,7 +126,7 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Matched phrase is highlighted inline in the input field while typing.
 - Clicking the highlight, or pressing Backspace immediately after it is recognised, dismisses the match for that phrase (title keeps the literal text). Needed for titles like "Read Friday Night Lights".
 - A small chip under the input previews the result ("Due Fri 27 Nov · Reminder 3:00 PM").
-- Parser is pure Dart in `packages/core/lib/nlp/` with an exhaustive test table.
+- Parser is pure Dart in `packages/core/lib/src/nlp/` (`TaskParser`) with an exhaustive test table in `test/nlp/`. A dismissed phrase is identified by its start offset and exact text (`DismissedPhrase`), and it also blocks any shorter phrase overlapping it.
 
 **Supported phrases (v1):**
 
@@ -146,6 +146,18 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 | `!` or `!!` at end | important |
 
 **Ambiguity rules:** prefer the *last* date phrase in the string; only match whole words; only match at word boundaries preceded by start/space; never match inside quotes. Ambiguous numeric dates like `03/04` are **not** parsed in v1.
+
+**Decisions made while implementing (Milestone 2):**
+- Overlapping phrases: the longest wins ("every Monday" beats "Monday"); then the last of each kind (date, time, recurrence) applies. Earlier unused phrases stay in the title.
+- Bare `sat`/`sun` are ordinary words; they count only after `on`/`this`/`next`/`every`. Full names and other abbreviations (`mon`, `tue(s)`, `wed`, `thu(r)(s)`, `fri`) work bare.
+- `this weekend` on a Saturday or Sunday means today.
+- `at` is optional when the time has `am`/`pm` (`3pm`, `4:45 pm`). `at noon` is supported. A time with minutes but no am/pm uses the bare-hour rule (`at 3:30` → 15:30). Hours 0 and 13–23 are 24-hour.
+- "Still ahead" means strictly after now (`at 10` at exactly 10:00 → tomorrow).
+- Recurrence with a time and no explicit date: if today's time has passed, the first due date is the next occurrence.
+- An explicit date alongside a recurrence sets the first due date.
+- Extras beyond the table: `this <weekday>`, `on the weekend`, word numbers up to twelve, `every other …`, `fortnightly`, `annually`, `monthly on the 15th`, `the 3rd of March`.
+- An unclosed `"` quotes to the end of the input, so nothing is parsed while a quote is being typed. Curly quotes count.
+- DST: reminders are local wall times converted with the tz database. A nonexistent time (spring-forward gap) shifts forward by an hour; a repeated time (fall-back) uses the first (EDT) occurrence.
 
 **Later (not v1):** optional fallback to a self-hosted OpenAI-compatible LLM endpoint for phrases the rules miss; must never be required, must time out fast, and must show its result as a suggestion the user accepts.
 
@@ -222,7 +234,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 
 - Dart: `dart format`, `flutter analyze` / `dart analyze` clean, `very_good_analysis` or `flutter_lints`.
 - No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
-- All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone.
+- All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone. `Clock.location` is the user's zone (default America/Toronto via the `timezone` package; the app will pass the user's setting). Use `clock.today()` for local dates and `clock.atLocal(date, h, m)` for reminder instants, never `DateTime.now()`.
 - Commit small, one concern per commit, imperative messages.
 - When a decision in this file changes, update this file in the same commit.
 
@@ -260,7 +272,8 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] `flutter doctor` clean for Windows (Flutter 3.50.1 / Dart 3.14, VS 2022 C++ workload, Developer Mode) — 2026-11-30
 - [ ] endpoint security software folder exclusions in place (first Windows debug build took ~55 s, which is acceptable)
 - [x] Milestone 1 (Scaffold) — 2026-11-30
-- [ ] **Next: Milestone 2 (NL parser)**. Needs time-zone support in `Clock` (America/Toronto, DST) first; likely the `timezone` package.
+- [x] Milestone 2 (NL parser) — 2026-11-30
+- [ ] **Next: Milestone 3 (Local app, Windows)**
 - [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 
