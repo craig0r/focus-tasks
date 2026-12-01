@@ -75,7 +75,7 @@ final class SystemClock implements Clock {
 /// A controllable clock for tests.
 final class FixedClock implements Clock {
   new(DateTime now, {String zone = defaultZone})
-    : _now = now.toUtc(),
+    : _now = _plainUtc(now),
       location = timeZone(zone);
 
   /// Frozen at wall time [year]-[month]-[day] [hour]:[minute] in [zone].
@@ -99,7 +99,15 @@ final class FixedClock implements Clock {
   @override
   DateTime nowUtc() => _now;
 
-  void set(DateTime now) => _now = now.toUtc();
+  void set(DateTime now) => _now = _plainUtc(now);
 
   void advance(Duration by) => _now = _now.add(by);
+
+  /// A plain UTC [DateTime], even when given a `TZDateTime` (whose `==`
+  /// only matches other `TZDateTime`s), so "now" compares equal to the same
+  /// instant read back from storage.
+  static DateTime _plainUtc(DateTime t) => DateTime.fromMicrosecondsSinceEpoch(
+    t.microsecondsSinceEpoch,
+    isUtc: true,
+  );
 }

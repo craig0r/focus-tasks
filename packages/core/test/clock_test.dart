@@ -46,6 +46,13 @@ void main() {
     );
   });
 
+  test('FixedClock.local reports a plain UTC DateTime', () {
+    final now = FixedClock.local(2026, 12, 2, 10).nowUtc();
+    expect(now.runtimeType, DateTime(0).runtimeType);
+    expect(now, DateTime.utc(2026, 12, 2, 15));
+    expect(DateTime.utc(2026, 12, 2, 15), now);
+  });
+
   test('SystemClock defaults to America/Toronto', () {
     expect(const SystemClock().location.name, 'America/Toronto');
   });

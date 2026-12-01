@@ -6,8 +6,9 @@ enum Freq { daily, weekly, monthly, yearly }
 /// The subset of RFC 5545 RRULE that Focus Tasks produces and understands:
 /// FREQ, INTERVAL, BYDAY (plain weekdays) and BYMONTHDAY (single day).
 ///
-/// Milestone 2 only needs [firstOnOrAfter]; completing a recurring task
-/// (next-instance logic) is added in Milestone 4.
+/// [firstOnOrAfter] gives a series' first due date; [nextAfter] the next
+/// one when an instance is completed. Weeks start on Monday for INTERVAL
+/// arithmetic (RFC 5545's default WKST=MO).
 @immutable
 final class Rrule {
   const new({
@@ -33,7 +34,11 @@ final class Rrule {
       interval: int.parse(parts['INTERVAL'] ?? '1'),
       byDay: [
         if (parts['BYDAY'] case final days?)
-          for (final d in days.split(',')) _dayCodes.indexOf(d) + 1,
+          for (final d in days.split(','))
+            if (_dayCodes.indexOf(d) case final i when i >= 0)
+              i + 1
+            else
+              throw FormatException('Invalid BYDAY', d),
       ],
       byMonthDay: switch (parts['BYMONTHDAY']) {
         final d? => int.parse(d),
@@ -79,6 +84,46 @@ final class Rrule {
       throw StateError('BYMONTHDAY=$day never occurs');
     }
     return from;
+  }
+
+  /// The next occurrence strictly after [after], where [after] is the due
+  /// date of the instance just completed.
+  ///
+  /// Months/years without a BYMONTHDAY add calendar months and clamp to the
+  /// month end (31 Jan -> 28 Feb), as To Do does. With BYMONTHDAY, months
+  /// lacking that day are skipped (RFC 5545).
+  LocalDate nextAfter(LocalDate after) {
+    switch (freq) {
+      case Freq.daily:
+        return after.addDays(interval);
+      case Freq.weekly:
+        if (byDay.isEmpty) return after.addDays(7 * interval);
+        final days = [...byDay]..sort();
+        // Later in the same week?
+        for (final d in days) {
+          if (d > after.weekday) return after.addDays(d - after.weekday);
+        }
+        // Otherwise the first listed day, `interval` weeks on.
+        final monday = after.addDays(1 - after.weekday);
+        return monday.addDays(7 * interval + days.first - 1);
+      case Freq.monthly:
+        final day = byMonthDay;
+        if (day == null) return after.addMonths(interval);
+        if (day > after.day &&
+            LocalDate.isValid(after.year, after.month, day)) {
+          return LocalDate(after.year, after.month, day);
+        }
+        var first = LocalDate(after.year, after.month, 1);
+        for (var i = 0; i < 48; i++) {
+          first = first.addMonths(interval);
+          if (LocalDate.isValid(first.year, first.month, day)) {
+            return LocalDate(first.year, first.month, day);
+          }
+        }
+        throw StateError('BYMONTHDAY=$day never occurs');
+      case Freq.yearly:
+        return after.addYears(interval);
+    }
   }
 
   @override
