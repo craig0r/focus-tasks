@@ -14,3 +14,6 @@ build/
 # OS
 Thumbs.db
 .DS_Store
+
+# Deployment secrets
+deploy/.env

@@ -1,5 +1,6 @@
 # Build from the REPO ROOT so the path dependency on packages/core resolves:
-#   docker build -f server/Dockerfile -t focus-tasks-server .
+#   docker build -f server/Dockerfile -t focus-tasks-sync .
+# (deploy/docker-compose.yml does this for you.)
 FROM dart:stable AS build
 
 WORKDIR /src
@@ -9,14 +10,20 @@ RUN cd server && dart pub get
 
 COPY packages/core packages/core
 COPY server server
-RUN cd server && dart build cli --target bin/server.dart -o output
+# The sqlite3 package's build hook bundles libsqlite3 into output/bundle/lib.
+RUN cd server && dart build cli --target bin/server.dart -o /out
 
-# Milestone 7: storage uses sqlite3 via FFI, which needs libsqlite3. Switch
-# this stage to debian:stable-slim + libsqlite3-0 then; scratch is fine for now.
-FROM scratch
-COPY --from=build /runtime/ /
-COPY --from=build /src/server/output/bundle/ /app/
+# glibc is all the AOT binary and the bundled libsqlite3 need.
+FROM debian:stable-slim
+RUN useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin focus \
+    && mkdir -p /data && chown focus:focus /data
+COPY --from=build /out/bundle/ /app/
 
-ENV PORT=8080
+USER focus
+ENV PORT=8080 \
+    DB_PATH=/data/focus-tasks.db
+VOLUME ["/data"]
 EXPOSE 8080
-CMD ["/app/bin/server"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["/app/bin/server", "--health"]
+ENTRYPOINT ["/app/bin/server"]

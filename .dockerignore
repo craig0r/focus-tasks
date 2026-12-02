@@ -4,3 +4,4 @@
 app/
 .git/
 
+deploy/.env
