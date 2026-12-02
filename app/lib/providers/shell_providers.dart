@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/pomodoro_providers.dart';
@@ -72,6 +73,11 @@ final shellControllerProvider = Provider<void>((ref) {
         .then((_) {
           ready = true;
           shell.update(ref.read(shellStateProvider));
+          // Started in the background but no tray to live in: show the
+          // window rather than run invisibly.
+          if (ref.read(launchOptionsProvider).background && !shell.hasTray) {
+            unawaited(ref.read(focusWindowProvider)());
+          }
         }),
   );
   ref.listen(shellStateProvider, (_, next) {

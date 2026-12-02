@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.focustasks" "\0"
-            VALUE "FileDescription", "focus_tasks" "\0"
+            VALUE "CompanyName", "craig0r" "\0"
+            VALUE "FileDescription", "Focus Tasks" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "focus_tasks" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.focustasks. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 craig0r" "\0"
             VALUE "OriginalFilename", "focus_tasks.exe" "\0"
-            VALUE "ProductName", "focus_tasks" "\0"
+            VALUE "ProductName", "Focus Tasks" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

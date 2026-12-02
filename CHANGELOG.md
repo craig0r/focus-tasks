@@ -1,5 +1,22 @@
 # Changelog
 
+## Milestone 9 — Windows packaging (2026-12-02)
+
+- **Installer (`app/installer/focus_tasks.iss`, Inno Setup 6):**
+  - Per-user install to `%LOCALAPPDATA%\Programs\Focus Tasks`, no admin needed.
+  - Start menu shortcuts (normal and "compact") carry the app's notification id, so toasts keep working.
+  - Optional desktop shortcut, and a "Start Focus Tasks when I sign in" option.
+  - Closes a running copy before upgrading. The uninstaller removes the startup entry and keeps your data.
+- **Start with Windows:** a switch in About & updates. It registers a per-user startup entry running `focus_tasks.exe --background`; the Windows runner then never shows the window, so the app starts in the tray.
+- **Single instance:** a second launch hands its arguments to the running copy, which comes forward (and enters compact mode for `--compact`).
+- **Update check:** About & updates shows the version, with Check for updates, Download, Skip this version and the Releases page. Because the repo is private, automatic daily checks need an optional read-only GitHub token (kept in Credential Manager). Without one, Check for updates opens the Releases page. A banner offers new versions.
+- **Releases:** `.github/workflows/release.yml` builds and publishes `FocusTasks-Setup-<version>.exe` when a `v*` tag matching the pubspec version is pushed. `scripts/build-installer.ps1` builds one locally (needs Inno Setup).
+- **Version 0.9.0.** The executable's product name, company and copyright are set.
+- **Tests:** core 290, server 14, app 93. Verified on the release exe:
+  - the autostart flags add and remove the startup entry and exit in about 1 s;
+  - `--background` starts with the window hidden;
+  - a second launch exits and brings the running window forward.
+
 ## Milestone 7 — Sync server + client sync (2026-12-02)
 
 - **Server:**

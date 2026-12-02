@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
@@ -21,7 +22,9 @@ class FocusTasksApp extends ConsumerWidget {
       // Tray icon, taskbar progress and close-to-tray.
       ..watch(shellControllerProvider)
       // Background sync (does nothing while sync is off).
-      ..watch(syncProvider);
+      ..watch(syncProvider)
+      // Daily update check (only with a GitHub token; see About & updates).
+      ..watch(updateProvider);
     // Watching compact mode also registers its global hotkey at startup.
     final compact = ref.watch(compactProvider.select((s) => s.compact));
     return MaterialApp(

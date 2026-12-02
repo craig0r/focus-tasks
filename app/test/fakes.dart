@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:focus_tasks/services/desktop_shell.dart';
+import 'package:focus_tasks/services/platform_services.dart';
 import 'package:focus_tasks/services/reminder_notifier.dart';
 import 'package:focus_tasks/services/secret_store.dart';
 import 'package:focus_tasks/services/window_controller.dart';
@@ -105,6 +106,9 @@ class FakeShell implements DesktopShell {
   ShellState? get last => updates.isEmpty ? null : updates.last;
 
   @override
+  bool hasTray = true;
+
+  @override
   Future<void> init(ShellCallbacks callbacks) async =>
       this.callbacks = callbacks;
 
@@ -146,5 +150,31 @@ class FakeSecretStore implements SecretStore {
     } else {
       values[key] = value;
     }
+  }
+}
+
+/// Start-with-Windows without touching the registry.
+class FakeLaunchAtLogin implements LaunchAtLoginService {
+  @override
+  bool isSupported = true;
+
+  @override
+  bool isEnabled = false;
+
+  @override
+  bool setEnabled({required bool enabled}) {
+    isEnabled = enabled;
+    return true;
+  }
+}
+
+/// Records URLs instead of opening a browser.
+class FakeUrlLauncher implements UrlLauncher {
+  final opened = <String>[];
+
+  @override
+  bool open(String url) {
+    opened.add(url);
+    return true;
   }
 }

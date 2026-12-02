@@ -281,6 +281,14 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 7. **Sync server + client sync** — §4, Dockerfile, deploy notes; two Windows installs stay in sync, offline edits reconcile.
 8. ~~**Microsoft To Do import**~~ — skipped (see §7).
 9. **Packaging (Windows)** — MSIX or Inno Setup installer, start-with-Windows option, auto-update check (manual download is fine).
+   - **Decisions (Milestone 9):**
+     - **Installer:** Inno Setup, not MSIX. MSIX needs a signing certificate, and its virtualisation would change data paths and toast identity.
+     - **Install location:** per-user to `%LOCALAPPDATA%\Programs\Focus Tasks`. Data stays in `%APPDATA%\dev.focustasks` and is kept on uninstall.
+     - **Shortcuts:** carry `AppUserModelID dev.focustasks.FocusTasks` (= `appId` in `app/lib/services/platform_services.dart` = the notification AUMID). The installer's AppId GUID must never change.
+     - **Start with Windows:** nativeapi `LaunchAtLogin`, a per-user startup entry named `dev.focustasks.FocusTasks` that runs the exe with `--background`. The installer calls `--enable-autostart` / `--disable-autostart`, which set the entry and exit without UI. `windows/runner/flutter_window.cpp` skips `Show()` when `--background` is present. With no tray, the Dart side shows the window anyway.
+     - **Single instance:** `Application.requestSingleInstanceLock(appId)` (debug builds use `appId.debug`). A second launch forwards its arguments and exits; the running copy focuses and handles `--compact`.
+     - **Releases:** stay on the **private** repo. The update check uses `GET /repos/craig0r/focus-tasks/releases/latest` only when the owner has saved an optional fine-grained token (Contents: read-only, Credential Manager key `focus_tasks.github_token`). It runs daily (local `updates.last_check`) and respects a skipped version (`updates.skipped`). Without a token, "Check for updates" opens the Releases page. Updates are a manual download of the new installer.
+     - **Versioning:** `app/pubspec.yaml` `version:` is the source of truth (Flutter writes it into the exe; `package_info_plus` reads it back).
 10. **Linux** — build, tray, notifications, compact mode (X11) + Wayland docs.
 11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
 12. **Optional** — CalDAV VTODO backend as alternative sync target; attachments; LLM parse fallback.
@@ -293,7 +301,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
 - All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone. `Clock.location` is the user's zone (default America/Toronto via the `timezone` package; the app will pass the user's setting). Use `clock.today()` for local dates and `clock.atLocal(date, h, m)` for reminder instants, never `DateTime.now()`.
 - Commit small, one concern per commit, imperative messages.
-- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). The only CI is `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. The Flutter app isn't built in CI; run `scripts/check.ps1` locally before pushing.
+- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). CI is two workflows. `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. `.github/workflows/release.yml` runs on `v*` tags (tests, release build, installer, GitHub Release). Ordinary pushes don't build the app, so run `scripts/check.ps1` locally before pushing.
 - When a decision in this file changes, update this file in the same commit.
 
 ## 10. Dev environment (Windows)
@@ -320,6 +328,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - Test core: `cd packages/core; dart test`
 - Server locally: `cd server; $env:SYNC_TOKEN='dev'; $env:DB_PATH='.\dev.db'; dart run bin/server.dart`
 - Everything (format, analyze, test across core/server/app): `.\scripts\check.ps1`
+- Release: bump `version:` in `app/pubspec.yaml`, add a CHANGELOG entry, commit and push, then `git tag vX.Y.Z; git push origin vX.Y.Z`. `.github/workflows/release.yml` tests, builds and publishes `FocusTasks-Setup-X.Y.Z.exe` as a GitHub Release. Local installer build: `.\scripts\build-installer.ps1` (needs Inno Setup 6).
 
 ---
 
@@ -341,5 +350,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 7 (Sync server + client sync) — 2026-12-02. Host your-server (Ubuntu 24.04), https://tasks.example.com.
 - [ ] Deploy the sync server on your-server with `deploy/docker-install.sh` (then `--check`), per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, write the compose file and `.env` into `/opt/focus-tasks` (owned by the user, see the doc), `docker compose pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
 - [x] Milestone 8 (Microsoft To Do import) — skipped by the owner, 2026-12-02. Tasks will be re-entered by hand.
+- [x] Milestone 9 (Windows packaging) — 2026-12-02. First release: tag `v0.9.0`.
+- [ ] Install the released `FocusTasks-Setup-0.9.0.exe` on this PC, replacing the debug build, and optionally on a second PC to try sync end to end.
 
 Update this checklist as items are completed.

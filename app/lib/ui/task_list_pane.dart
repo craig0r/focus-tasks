@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
+import 'package:focus_tasks/ui/about_dialog.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:focus_tasks/ui/list_style.dart';
 import 'package:focus_tasks/ui/pomodoro_bar.dart';
@@ -196,6 +197,7 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
                     ),
                   ),
                 const SizedBox(height: 12),
+                const UpdateBanner(),
                 const PomodoroBar(),
                 const SizedBox(height: 12),
                 if (view.quickAdd) ...[

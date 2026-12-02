@@ -6,6 +6,7 @@ import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
+import 'package:focus_tasks/ui/about_dialog.dart';
 import 'package:focus_tasks/ui/dialogs.dart';
 import 'package:focus_tasks/ui/list_style.dart';
 import 'package:focus_tasks/ui/pomodoro_dialogs.dart';
@@ -401,6 +402,7 @@ class _SettingsButton extends ConsumerWidget {
         if (v == 'pomodoro') unawaited(showPomodoroSettings(context, ref));
         if (v == 'stats') unawaited(showPomodoroStats(context));
         if (v == 'sync') unawaited(showSyncDialog(context));
+        if (v == 'about') unawaited(showAboutAndUpdates(context));
       },
       itemBuilder: (_) => [
         const PopupMenuItem(enabled: false, child: Text('Theme')),
@@ -442,6 +444,7 @@ class _SettingsButton extends ConsumerWidget {
         const PopupMenuItem(value: 'stats', child: Text('Pomodoro stats…')),
         const PopupMenuDivider(),
         const PopupMenuItem(value: 'sync', child: Text('Sync…')),
+        const PopupMenuItem(value: 'about', child: Text('About & updates…')),
       ],
     );
   }

@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <cwchar>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -27,8 +28,11 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+  // "--background" (used when Windows starts the app at sign-in) keeps the
+  // window hidden: the app lives in the tray until the user opens it.
+  const bool background = std::wcsstr(GetCommandLineW(), L"--background") != nullptr;
+  flutter_controller_->engine()->SetNextFrameCallback([this, background]() {
+    if (!background) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is

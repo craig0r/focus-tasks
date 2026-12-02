@@ -67,6 +67,9 @@ abstract interface class DesktopShell {
   Future<void> init(ShellCallbacks callbacks);
   void update(ShellState state);
 
+  /// Whether a tray icon exists (after [init]).
+  bool get hasTray;
+
   /// Removes the tray icon and exits the process.
   void quit();
   void dispose();
@@ -83,6 +86,9 @@ class NativeDesktopShell implements DesktopShell {
   wm.ListenerId? _closeListener;
 
   wm.Window? get _window => wm.WindowManager.instance.getCurrent();
+
+  @override
+  bool get hasTray => _tray != null;
 
   @override
   Future<void> init(ShellCallbacks callbacks) async {

@@ -10,12 +10,15 @@ import 'package:focus_tasks/app.dart';
 import 'package:focus_tasks/data/app_services.dart';
 import 'package:focus_tasks/data/db/database.dart';
 import 'package:focus_tasks/data/db/mappers.dart';
+import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
 import 'package:focus_tasks/providers/shell_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
 import 'package:focus_tasks/services/sync_api.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
 import 'fakes.dart';
@@ -25,6 +28,8 @@ late AppDatabase db;
 late FakeWindow window;
 late FakeHotkeys hotkeys;
 late FakeServer syncServer;
+late FakeLaunchAtLogin startup;
+late FakeUrlLauncher urls;
 late AppServices services;
 
 /// Wed 2 Dec 2026, 10:00 in Toronto.
@@ -39,6 +44,8 @@ Future<void> boot(WidgetTester tester) async {
   window = FakeWindow();
   hotkeys = FakeHotkeys();
   syncServer = FakeServer(clock: clock);
+  startup = FakeLaunchAtLogin();
+  urls = FakeUrlLauncher();
   addTearDown(syncServer.close);
   db = AppDatabase(NativeDatabase.memory());
   services = await AppServices.open(db, clock);
@@ -62,6 +69,14 @@ Future<void> boot(WidgetTester tester) async {
         globalHotkeysProvider.overrideWithValue(hotkeys),
         desktopShellProvider.overrideWithValue(FakeShell()),
         secretStoreProvider.overrideWithValue(FakeSecretStore()),
+        launchAtLoginProvider.overrideWithValue(startup),
+        urlLauncherProvider.overrideWithValue(urls),
+        appVersionProvider.overrideWith(
+          (ref) async => const AppVersion(0, 9, 0),
+        ),
+        updateHttpClientProvider.overrideWithValue(
+          MockClient((_) async => http.Response('{}', 404)),
+        ),
         syncApiFactoryProvider.overrideWithValue(
           (url, token) => SyncApi(url, token, client: syncServer.client()),
         ),
@@ -464,5 +479,24 @@ void main() {
     await tester.tap(find.byKey(const Key('sync-status')));
     await flush(tester);
     expect(find.text('Synced just now'), findsOneWidget);
+  });
+
+  testWidgets('About & updates: version, start with Windows, releases page', (
+    tester,
+  ) async {
+    await boot(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About & updates…'));
+    await flush(tester);
+
+    expect(find.text('Version 0.9.0'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('startup-switch')));
+    await flush(tester);
+    expect(startup.isEnabled, isTrue);
+
+    await tester.tap(find.byKey(const Key('update-check')));
+    await flush(tester);
+    expect(urls.opened, [releasesPageUrl], reason: 'no token: opens the page');
   });
 }
