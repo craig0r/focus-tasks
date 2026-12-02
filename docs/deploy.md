@@ -8,7 +8,7 @@ Sync is optional: the app works fully offline. Each install turns sync on under 
 
 ```bash
 sudo apt update
-sudo apt install -y docker.io docker-compose-v2 git openssl
+sudo apt install -y docker.io docker-compose-v2 openssl
 sudo usermod -aG docker "$USER"   # then log out and back in
 ```
 
@@ -26,24 +26,50 @@ GitHub Actions builds the server image from `main` and publishes it as a **priva
 docker login ghcr.io -u craig0r
 ```
 
-Docker stores the login in `~/.docker/config.json`.
+Docker stores the login in `~/.docker/config.json`. It warns that the credentials are stored unencrypted; that's expected without a credential helper, and this token can only read packages.
 
 ## 3. Configure and start
 
-your-server only needs the compose file and a `.env` next to it; no source checkout.
+your-server needs only a folder with two files, `docker-compose.yml` and `.env`. No source checkout and no `gh` are required. These steps use `/opt/focus-tasks`.
+
+`/opt` belongs to root, so create the folder **owned by your user**. Otherwise every later command needs `sudo`, and `sudo cmd > file` still fails, because the redirect runs as you:
 
 ```bash
-mkdir -p ~/focus-tasks && cd ~/focus-tasks
-# Copy deploy/docker-compose.yml from the repo here, e.g.:
-gh api repos/craig0r/focus-tasks/contents/deploy/docker-compose.yml --jq .content | base64 -d > docker-compose.yml
-#   (or scp it from the Windows PC)
+sudo install -d -o "$USER" -g "$USER" /opt/focus-tasks
+cd /opt/focus-tasks
+```
+
+Write the compose file (pull-only; the repo's `deploy/docker-compose.yml` also has a build section for building from source):
+
+```bash
+cat > docker-compose.yml <<'EOF'
+services:
+  focus-tasks-sync:
+    image: ghcr.io/craig0r/focus-tasks-sync:latest
+    container_name: focus-tasks-sync
+    restart: unless-stopped
+    environment:
+      SYNC_TOKEN: ${SYNC_TOKEN:?Set SYNC_TOKEN in .env}
+    volumes:
+      - focus-tasks-data:/data
+    ports:
+      # Loopback only: the reverse proxy on this host forwards here.
+      - "127.0.0.1:8087:8080"
+volumes:
+  focus-tasks-data:
+EOF
+```
+
+Generate the sync token and start (Compose reads `.env` from this folder automatically):
+
+```bash
 printf 'SYNC_TOKEN=%s\n' "$(openssl rand -base64 32)" > .env
 chmod 600 .env
-cat .env          # copy the token; each app install needs it
+cat .env                                    # copy the token; each app install needs it
 
-docker compose --env-file .env pull
-docker compose --env-file .env up -d
-docker compose logs -f                      # expect "sync server on :8080"
+docker compose pull
+docker compose up -d
+docker compose logs                         # expect "sync server on :8080"
 curl -s http://127.0.0.1:8087/health        # {"ok":true,"version":"1"}
 ```
 
@@ -76,7 +102,7 @@ server {
 }
 ```
 
-If the proxy runs on a different machine, change the port mapping in `deploy/docker-compose.yml` to your-server's LAN IP (see the comment there). Then allow only the proxy through the firewall, for example `sudo ufw allow from <proxy-ip> to any port 8087 proto tcp`.
+If the proxy runs on a different machine, change the port mapping in `/opt/focus-tasks/docker-compose.yml` to `"<your-server LAN IP>:8087:8080"` and run `docker compose up -d` again. Then allow only the proxy through the firewall, for example `sudo ufw allow from <proxy-ip> to any port 8087 proto tcp`.
 
 Check from outside:
 
@@ -91,7 +117,7 @@ In each Focus Tasks install, open **Settings → Sync…** and fill in:
 
 - **Sync with a server:** on.
 - **Server URL:** `https://tasks.example.com` (the default).
-- **Token:** the value from `deploy/.env`. It is stored in Windows Credential Manager, not in the app database.
+- **Token:** the `SYNC_TOKEN` value from `/opt/focus-tasks/.env` (`cat /opt/focus-tasks/.env`). It is stored in Windows Credential Manager, not in the app database.
 
 Press **Test connection**, then **Save**. The status line shows the last sync. The first sync uploads everything on that PC; a second install then downloads it.
 
@@ -110,8 +136,8 @@ Restore: stop the container, replace `/data/focus-tasks.db` in the volume with a
 Every push to `main` that touches the server publishes a new `latest` image (Actions tab → "Server image"). On your-server:
 
 ```bash
-cd ~/focus-tasks
-docker compose --env-file .env pull && docker compose --env-file .env up -d
+cd /opt/focus-tasks
+docker compose pull && docker compose up -d
 ```
 
 Each build is also tagged `sha-<commit>`, so you can pin or roll back by editing the `image:` line.
@@ -120,4 +146,4 @@ The database and backups live in the `focus-tasks-data` volume and survive rebui
 
 ## Rotating the token
 
-Put a new value in `.env`, run `docker compose --env-file .env up -d`, and update the token in each app's Sync settings.
+Put a new value in `/opt/focus-tasks/.env`, run `docker compose up -d` in that folder, and update the token in each app's Sync settings.

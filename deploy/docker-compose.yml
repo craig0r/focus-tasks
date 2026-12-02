@@ -2,9 +2,9 @@
 # https://tasks.example.com through the existing reverse proxy.
 # See docs/deploy.md.
 #
-# Normal use (pulls the image GitHub Actions builds from main):
-#   docker compose --env-file .env pull && docker compose --env-file .env up -d
-# Building from a source checkout instead (from the repo root):
+# On your-server, docs/deploy.md writes a pull-only copy of this file to
+# /opt/focus-tasks. This version also builds from a source checkout
+# (from the repo root):
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 services:
   focus-tasks-sync:

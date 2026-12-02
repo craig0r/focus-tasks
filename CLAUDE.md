@@ -339,7 +339,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 6 (Pomodoro) — 2026-12-01
 - [ ] Manually check Pomodoro on the desktop: the tray icon changes colour and its tooltip counts down, the taskbar shows progress, a 1-minute focus session (set Focus to 1 in Pomodoro settings) ends with a toast whose button starts the break, the tray menu works, and closing the window keeps it in the tray.
 - [x] Milestone 7 (Sync server + client sync) — 2026-12-02. Host your-server (Ubuntu 24.04), https://tasks.example.com.
-- [ ] Deploy the sync server on your-server per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, copy the compose file plus `.env`, `pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
+- [ ] Deploy the sync server on your-server per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, write the compose file and `.env` into `/opt/focus-tasks` (owned by the user, see the doc), `docker compose pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
 - [x] Milestone 8 (Microsoft To Do import) — skipped by the owner, 2026-12-02. Tasks will be re-entered by hand.
 
 Update this checklist as items are completed.
