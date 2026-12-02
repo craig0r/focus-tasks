@@ -16,8 +16,11 @@ sudo usermod -aG docker "$USER"   # then log out and back in
 
 GitHub Actions builds the server image from `main` and publishes it as a **private** package: `ghcr.io/craig0r/focus-tasks-sync:latest`. your-server needs to log in to GitHub's registry once:
 
-1. On github.com go to **Settings → Developer settings → Personal access tokens → Tokens (classic)** and create a token with only the **`read:packages`** scope. Give it a long expiry and name it something like `your-server ghcr pull`.
-2. On your-server, run the following and paste the token when asked:
+1. Create a **classic** personal access token with only the `read:packages` scope. This link opens the form with that scope already ticked: <https://github.com/settings/tokens/new?scopes=read:packages&description=your-server%20ghcr%20pull>
+   - It must be a *classic* token. **Fine-grained tokens** (the page with an "Add permissions" button) don't support GitHub's container registry, so they have no packages permission.
+   - Manual route: **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic)**, then under the scope checkboxes tick **`read:packages`** (inside the `write:packages` group) and nothing else.
+   - Choose an expiry (or "No expiration"), click **Generate token**, and copy it straight away: GitHub shows it only once.
+2. On your-server, run the following and paste the token as the password when asked:
 
 ```bash
 docker login ghcr.io -u craig0r
