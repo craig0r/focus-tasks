@@ -1,17 +1,22 @@
 # Focus Tasks sync server on your-server (Ubuntu 24.04), served at
 # https://tasks.example.com through the existing reverse proxy.
-# See docs/deploy.md. Run from the repo root:
+# See docs/deploy.md.
+#
+# Normal use (pulls the image GitHub Actions builds from main):
+#   docker compose --env-file .env pull && docker compose --env-file .env up -d
+# Building from a source checkout instead (from the repo root):
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 services:
   focus-tasks-sync:
+    image: ghcr.io/craig0r/focus-tasks-sync:latest
     build:
       context: ..
       dockerfile: server/Dockerfile
-    image: focus-tasks-sync:latest
+    pull_policy: missing
     container_name: focus-tasks-sync
     restart: unless-stopped
     environment:
-      SYNC_TOKEN: ${SYNC_TOKEN:?Set SYNC_TOKEN in deploy/.env}
+      SYNC_TOKEN: ${SYNC_TOKEN:?Set SYNC_TOKEN in .env}
       # BACKUP_DIR defaults to /data/backups (nightly VACUUM INTO, 14 kept).
     volumes:
       - focus-tasks-data:/data

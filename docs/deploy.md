@@ -12,28 +12,39 @@ sudo apt install -y docker.io docker-compose-v2 git openssl
 sudo usermod -aG docker "$USER"   # then log out and back in
 ```
 
-## 2. Get the code onto your-server
+## 2. Get the image
 
-The repo has no remote yet. Pick one:
+GitHub Actions builds the server image from `main` and publishes it as a **private** package: `ghcr.io/craig0r/focus-tasks-sync:latest`. your-server needs to log in to GitHub's registry once:
 
-- **Push to a private Git host** and `git clone` it on your-server.
-- **Copy a bundle.** On the Windows PC run `git bundle create focus-tasks.bundle --all`, copy the file over, then on your-server run `git clone focus-tasks.bundle focus-tasks`.
+1. On github.com go to **Settings → Developer settings → Personal access tokens → Tokens (classic)** and create a token with only the **`read:packages`** scope. Give it a long expiry and name it something like `your-server ghcr pull`.
+2. On your-server, run the following and paste the token when asked:
+
+```bash
+docker login ghcr.io -u craig0r
+```
+
+Docker stores the login in `~/.docker/config.json`.
 
 ## 3. Configure and start
 
-```bash
-cd focus-tasks
-cp deploy/.env.example deploy/.env
-sed -i "s|^SYNC_TOKEN=.*|SYNC_TOKEN=$(openssl rand -base64 32)|" deploy/.env
-chmod 600 deploy/.env
-cat deploy/.env          # copy the token; each app install needs it
+your-server only needs the compose file and a `.env` next to it; no source checkout.
 
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-docker compose -f deploy/docker-compose.yml logs -f    # expect "sync server on :8080"
-curl -s http://127.0.0.1:8087/health                   # {"ok":true,"version":"1"}
+```bash
+mkdir -p ~/focus-tasks && cd ~/focus-tasks
+# Copy deploy/docker-compose.yml from the repo here, e.g.:
+gh api repos/craig0r/focus-tasks/contents/deploy/docker-compose.yml --jq .content | base64 -d > docker-compose.yml
+#   (or scp it from the Windows PC)
+printf 'SYNC_TOKEN=%s\n' "$(openssl rand -base64 32)" > .env
+chmod 600 .env
+cat .env          # copy the token; each app install needs it
+
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
+docker compose logs -f                      # expect "sync server on :8080"
+curl -s http://127.0.0.1:8087/health        # {"ok":true,"version":"1"}
 ```
 
-The first build downloads the Dart SDK image and takes a few minutes.
+**Building from source instead** (no registry login needed): clone the repo, put the `.env` in `deploy/`, and from the repo root run `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build`. The first build downloads the Dart SDK image and takes a few minutes.
 
 ## 4. Reverse proxy
 
@@ -93,13 +104,17 @@ Restore: stop the container, replace `/data/focus-tasks.db` in the volume with a
 
 ## Updating
 
+Every push to `main` that touches the server publishes a new `latest` image (Actions tab → "Server image"). On your-server:
+
 ```bash
-git pull   # or re-clone the bundle
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+cd ~/focus-tasks
+docker compose --env-file .env pull && docker compose --env-file .env up -d
 ```
+
+Each build is also tagged `sha-<commit>`, so you can pin or roll back by editing the `image:` line.
 
 The database and backups live in the `focus-tasks-data` volume and survive rebuilds.
 
 ## Rotating the token
 
-Put a new value in `deploy/.env`, run `docker compose ... up -d`, and update the token in each app's Sync settings.
+Put a new value in `.env`, run `docker compose --env-file .env up -d`, and update the token in each app's Sync settings.

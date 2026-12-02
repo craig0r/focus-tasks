@@ -293,6 +293,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
 - All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone. `Clock.location` is the user's zone (default America/Toronto via the `timezone` package; the app will pass the user's setting). Use `clock.today()` for local dates and `clock.atLocal(date, h, m)` for reminder instants, never `DateTime.now()`.
 - Commit small, one concern per commit, imperative messages.
+- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). The only CI is `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. The Flutter app isn't built in CI; run `scripts/check.ps1` locally before pushing.
 - When a decision in this file changes, update this file in the same commit.
 
 ## 10. Dev environment (Windows)
@@ -338,7 +339,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 6 (Pomodoro) — 2026-12-01
 - [ ] Manually check Pomodoro on the desktop: the tray icon changes colour and its tooltip counts down, the taskbar shows progress, a 1-minute focus session (set Focus to 1 in Pomodoro settings) ends with a toast whose button starts the break, the tray menu works, and closing the window keeps it in the tray.
 - [x] Milestone 7 (Sync server + client sync) — 2026-12-02. Host your-server (Ubuntu 24.04), https://tasks.example.com.
-- [ ] Deploy the sync server on your-server per `docs/deploy.md` (needs the code on your-server: a Git remote or `git bundle`), point the reverse proxy at `127.0.0.1:8087`, and turn on sync in each install (Settings → Sync…). Not yet tested: the Docker image build (Docker isn't installed on the dev PC) and two real installs.
-- [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
+- [ ] Deploy the sync server on your-server per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, copy the compose file plus `.env`, `pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
+- [x] Milestone 8 (Microsoft To Do import) — skipped by the owner, 2026-12-02. Tasks will be re-entered by hand.
 
 Update this checklist as items are completed.
