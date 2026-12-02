@@ -14,13 +14,17 @@ import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
 import 'package:focus_tasks/providers/shell_providers.dart';
+import 'package:focus_tasks/providers/sync_providers.dart';
+import 'package:focus_tasks/services/sync_api.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
 import 'fakes.dart';
+import 'sync/sync_harness.dart';
 
 late AppDatabase db;
 late FakeWindow window;
 late FakeHotkeys hotkeys;
+late FakeServer syncServer;
 late AppServices services;
 
 /// Wed 2 Dec 2026, 10:00 in Toronto.
@@ -34,6 +38,8 @@ Future<void> boot(WidgetTester tester) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   window = FakeWindow();
   hotkeys = FakeHotkeys();
+  syncServer = FakeServer(clock: clock);
+  addTearDown(syncServer.close);
   db = AppDatabase(NativeDatabase.memory());
   services = await AppServices.open(db, clock);
   addTearDown(() async {
@@ -55,6 +61,10 @@ Future<void> boot(WidgetTester tester) async {
         windowControllerProvider.overrideWithValue(window),
         globalHotkeysProvider.overrideWithValue(hotkeys),
         desktopShellProvider.overrideWithValue(FakeShell()),
+        secretStoreProvider.overrideWithValue(FakeSecretStore()),
+        syncApiFactoryProvider.overrideWithValue(
+          (url, token) => SyncApi(url, token, client: syncServer.client()),
+        ),
       ],
       child: const FocusTasksApp(),
     ),
@@ -401,5 +411,58 @@ void main() {
     await flush(tester);
     expect(find.text('Short break'), findsOneWidget);
     expect(find.text('05:00'), findsOneWidget);
+  });
+
+  testWidgets('Sync dialog: turn on, test, save, see it synced', (
+    tester,
+  ) async {
+    await boot(tester);
+    await typeQuickAdd(tester, 'Sync me');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('sync-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Local only (sync is off)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sync-enabled')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('sync-url')))
+          .controller!
+          .text,
+      defaultSyncUrl,
+    );
+    await tester.enterText(find.byKey(const Key('sync-token')), syncToken);
+    await tester.tap(find.byKey(const Key('sync-test')));
+    await flush(tester);
+    expect(
+      find.text('Connected. The server accepted the token.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('sync-save')));
+    // A sync pass is many database round trips; pump until it lands.
+    for (var i = 0; i < 50 && syncServer.store.lastSeq == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await flush(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    expect(
+      container.read(syncProvider).phase,
+      SyncPhase.idle,
+      reason: '${container.read(syncProvider).error}',
+    );
+    expect(find.byKey(const Key('sync-save')), findsNothing, reason: 'closed');
+    expect(
+      syncServer.store.pull(since: 0).changes.map((c) => c.row['title']),
+      contains('Sync me'),
+    );
+    await tester.tap(find.byKey(const Key('sync-status')));
+    await flush(tester);
+    expect(find.text('Synced just now'), findsOneWidget);
   });
 }

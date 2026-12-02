@@ -50,6 +50,11 @@ class Stamper {
   SyncMeta touch(SyncMeta meta, {bool? deleted}) =>
       meta.copyWith(updatedAt: _hlc.next(), deleted: deleted);
 
+  /// Advances the local clock past a timestamp received from sync, so later
+  /// local edits always sort after it. Throws [ClockDriftException] if
+  /// [remote] is too far ahead of this device's clock.
+  void observe(Hlc remote) => _hlc.observe(remote);
+
   /// Persists the latest HLC. Call inside the same transaction as the write.
   Future<void> persist() => _db
       .into(_db.localSettings)

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:focus_tasks/services/desktop_shell.dart';
 import 'package:focus_tasks/services/reminder_notifier.dart';
+import 'package:focus_tasks/services/secret_store.dart';
 import 'package:focus_tasks/services/window_controller.dart';
 
 /// Records what compact mode does to the window.
@@ -21,6 +22,12 @@ class FakeWindow implements WindowController {
   double opacity = 1;
   int focusCount = 0;
   final _changes = StreamController<Box>.broadcast();
+  final _focus = StreamController<void>.broadcast();
+
+  void gainFocus() => _focus.add(null);
+
+  @override
+  Stream<void> get focusGained => _focus.stream;
 
   /// Simulates the user dragging the window to [to].
   void userMoves(Box to) {
@@ -123,4 +130,21 @@ class RecordingNotifier implements ReminderNotifier {
   Future<void> show(ReminderToast toast) async => shown.add(toast);
   @override
   Future<void> cancel(String taskId) async {}
+}
+
+/// In-memory stand-in for Windows Credential Manager.
+class FakeSecretStore implements SecretStore {
+  final values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String? value) async {
+    if (value == null || value.isEmpty) {
+      values.remove(key);
+    } else {
+      values[key] = value;
+    }
+  }
 }

@@ -22,7 +22,8 @@ A self-hosted replacement for Microsoft To Do (retiring 30 June 2027), plus a bu
 | Notifications | `flutter_local_notifications` (23+, Windows via `flutter_local_notifications_windows`) | Chosen in Milestone 4: Windows toasts with action buttons, works unpackaged (AUMID + GUID in `LocalReminderNotifier`), also covers Linux and Android |
 | Global hotkey | `nativeapi` `ShortcutManager` (swapped from `hotkey_manager` in Milestone 5) | Already a dependency via window_manager. Accelerators like `Ctrl+Alt+T`; validate with `isValidAccelerator` and check `isAvailable`. Import `package:nativeapi/nativeapi.dart` with a prefix (`as na`): its names clash with Flutter's |
 | Secrets | `flutter_secure_storage` | Sync token → Windows Credential Manager |
-| Server | Dart + `shelf` + `shelf_router` + `drift`/`sqlite3` | Shares models and validation with the app via `packages/core` |
+| Server | Dart + `shelf` + `shelf_router` + `sqlite3` | Shares models and validation with the app via `packages/core`. Plain `sqlite3` (no drift) for the generic store (§4) |
+| Sync client | `http` + `flutter_secure_storage` | `SyncApi` → `SyncEngine` → `SyncController`, with `SyncRepository` over drift. Tests run two installs against the real server handler in-process (`app/test/sync/sync_harness.dart`) |
 | Deploy | Docker image, SQLite file on a volume | Behind reverse proxy; server itself speaks plain HTTP |
 
 Flutter 3.50+ ships Material as the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`. Dart 3.14's lints prefer `new(...)` / `factory name(...)` constructor syntax; `dart fix --apply` converts it.
@@ -125,7 +126,16 @@ Offline-first. The app is fully usable with no server configured; sync is opt-in
 
 **Auth:** single-user static token (env var `SYNC_TOKEN` on the server). Multi-user is out of scope.
 
-**Server storage:** SQLite, same table shapes (minus `dirty`). Nightly backup = copy the SQLite file (`VACUUM INTO`).
+**Server storage (changed in Milestone 7):** SQLite via the `sqlite3` package, in **one generic `records` table** (`table_name`, `id`, `updated_at`, `deleted`, `server_seq`, `row_json`), not per-table shapes. The server never queries individual fields, so this needs no server migration when the client schema grows. Every incoming row is validated and normalised through `core`'s `recordFromJson` (client-only fields like `dirty` are dropped). Backups: `VACUUM INTO` at start-up and every 24 h, newest 14 kept (`BACKUP_DIR`, default `/data/backups`). Code: `server/lib/sync_store.dart`.
+
+**Decisions made while implementing (Milestone 7):**
+- **Deployment:** your-server (Ubuntu 24.04), Docker, `https://tasks.example.com` behind the existing TLS proxy, published on `127.0.0.1:8087`. See `docs/deploy.md` and `deploy/docker-compose.yml`. The image is `debian:stable-slim` with the AOT binary and the bundled `libsqlite3`; `server --health` is the container healthcheck.
+- **Push results:** re-pushing the exact stored version is accepted idempotently (a retry after a network failure is harmless). Per-row rejections are `stale`, `invalid` and `clock_drift` (HLC more than 1 min ahead of the server clock).
+- **Client config (device-local):** `sync.enabled` (default off = local-only), `sync.url` (default `https://tasks.example.com`, editable), `sync.cursor`, `sync.last_success`, `sync.synced_url`. The token lives in the OS secret store (`focus_tasks.sync_token`, Windows Credential Manager), never in the database. Switching to a different server marks every row dirty and resets the cursor.
+- **Marking clean:** a pushed row is marked clean only if its `updated_at` is unchanged since the push. `stale`/`invalid` rejections are marked clean (the winner arrives with the pull). `clock_drift` stays dirty and surfaces as "this PC's clock is ahead".
+- **Applying remote rows:** the same LWW rule as the server, even over an unpushed local edit. Each remote HLC is observed so later local edits sort after it.
+- **First sync of a second install:** if the server already has data, this device's untouched auto-created "Tasks" list and its `default_list_id` setting are dropped before syncing, so the server's default list is adopted instead of creating a duplicate. "Untouched" means never synced, no tasks, default name and look. A used default list is kept.
+- **Triggers:** start, local change (debounced 2 s, only if there are dirty rows, so applying a pull never loops), window focus (if the last sync was more than 30 s ago), and every 5 min. "Re-upload everything" (Sync dialog) re-sends all rows, e.g. after restoring the server from an older backup.
 
 ---
 
@@ -325,8 +335,8 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [ ] Manually try compact mode: Ctrl+Alt+T in and out, drag the grip near a corner (it should snap), change monitors, pin/opacity. The automated check covered `--compact` placement only.
 - [x] Milestone 6 (Pomodoro) — 2026-12-01
 - [ ] Manually check Pomodoro on the desktop: the tray icon changes colour and its tooltip counts down, the taskbar shows progress, a 1-minute focus session (set Focus to 1 in Pomodoro settings) ends with a toast whose button starts the break, the tray menu works, and closing the window keeps it in the tray.
-- [ ] **Next: Milestone 7 (Sync server + client sync)**: needs the homelab host and subdomain decided first (item below).
-- [ ] Before Milestone 7: choose homelab host for the sync server Docker container and a subdomain under the owner's domain
+- [x] Milestone 7 (Sync server + client sync) — 2026-12-02. Host your-server (Ubuntu 24.04), https://tasks.example.com.
+- [ ] Deploy the sync server on your-server per `docs/deploy.md` (needs the code on your-server: a Git remote or `git bundle`), point the reverse proxy at `127.0.0.1:8087`, and turn on sync in each install (Settings → Sync…). Not yet tested: the Docker image build (Docker isn't installed on the dev PC) and two real installs.
 - [ ] Before Milestone 8: create an Azure public-client app registration with delegated `Tasks.Read` for the To Do import. Hard deadline: Microsoft To Do apps retire 30 June 2027.
 
 Update this checklist as items are completed.

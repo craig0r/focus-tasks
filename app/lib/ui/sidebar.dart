@@ -9,6 +9,7 @@ import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/dialogs.dart';
 import 'package:focus_tasks/ui/list_style.dart';
 import 'package:focus_tasks/ui/pomodoro_dialogs.dart';
+import 'package:focus_tasks/ui/sync_dialog.dart';
 import 'package:focus_tasks/ui/undo.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -213,6 +214,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   icon: const Icon(Icons.create_new_folder_outlined),
                   onPressed: () => unawaited(_newGroup()),
                 ),
+                const SyncStatusButton(),
                 const _SettingsButton(),
               ],
             ),
@@ -398,6 +400,7 @@ class _SettingsButton extends ConsumerWidget {
         if (v == 'hotkey') unawaited(showHotkeyDialog(context, ref));
         if (v == 'pomodoro') unawaited(showPomodoroSettings(context, ref));
         if (v == 'stats') unawaited(showPomodoroStats(context));
+        if (v == 'sync') unawaited(showSyncDialog(context));
       },
       itemBuilder: (_) => [
         const PopupMenuItem(enabled: false, child: Text('Theme')),
@@ -437,6 +440,8 @@ class _SettingsButton extends ConsumerWidget {
         ),
         const PopupMenuItem(value: 'pomodoro', child: Text('Pomodoro…')),
         const PopupMenuItem(value: 'stats', child: Text('Pomodoro stats…')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'sync', child: Text('Sync…')),
       ],
     );
   }

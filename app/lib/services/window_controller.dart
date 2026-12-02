@@ -28,6 +28,9 @@ abstract interface class WindowController {
   /// Bounds after each user move/resize.
   Stream<Box> get boundsChanges;
 
+  /// Fires when the window gains focus (a sync trigger).
+  Stream<void> get focusGained;
+
   void dispose();
 }
 
@@ -37,6 +40,7 @@ class NativeWindowController implements WindowController {
     final window = _window;
     if (window == null) return;
     _listener = window.addListener((event) {
+      if (event is wm.WindowFocusedEvent) _focus.add(null);
       if ((event is wm.WindowMovedEvent || event is wm.WindowResizedEvent) &&
           !_isOwnMove) {
         _changes.add(bounds);
@@ -48,6 +52,7 @@ class NativeWindowController implements WindowController {
   static const normalMinimum = na.Size(width: 720, height: 480);
 
   final _changes = StreamController<Box>.broadcast();
+  final _focus = StreamController<void>.broadcast();
   wm.ListenerId? _listener;
 
   wm.Window? get _window => wm.WindowManager.instance.getCurrent();
@@ -132,9 +137,13 @@ class NativeWindowController implements WindowController {
   Stream<Box> get boundsChanges => _changes.stream;
 
   @override
+  Stream<void> get focusGained => _focus.stream;
+
+  @override
   void dispose() {
     if (_listener case final id?) _window?.removeListener(id);
     unawaited(_changes.close());
+    unawaited(_focus.close());
   }
 }
 

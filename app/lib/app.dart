@@ -3,6 +3,7 @@ import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
 import 'package:focus_tasks/providers/shell_providers.dart';
+import 'package:focus_tasks/providers/sync_providers.dart';
 import 'package:focus_tasks/ui/compact_view.dart';
 import 'package:focus_tasks/ui/home_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,9 @@ class FocusTasksApp extends ConsumerWidget {
     ref
       ..watch(reminderServiceProvider)
       // Tray icon, taskbar progress and close-to-tray.
-      ..watch(shellControllerProvider);
+      ..watch(shellControllerProvider)
+      // Background sync (does nothing while sync is off).
+      ..watch(syncProvider);
     // Watching compact mode also registers its global hotkey at startup.
     final compact = ref.watch(compactProvider.select((s) => s.compact));
     return MaterialApp(
