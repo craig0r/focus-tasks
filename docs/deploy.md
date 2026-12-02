@@ -4,6 +4,80 @@ Target: **your-server** (Ubuntu 24.04), public URL **https://tasks.example.com**
 
 Sync is optional: the app works fully offline. Each install turns sync on under **Settings → Sync…** and enters the server URL and token.
 
+## Quick start: the install script
+
+`deploy/docker-install.sh` does steps 1–3 below and then tests the result. Re-running it later updates the server to the newest image and keeps your sync token.
+
+**1. Get the script onto your-server.** The repo is private, so use one of these:
+
+From the Windows PC (PowerShell):
+
+```powershell
+scp C:\dev\focus-tasks\deploy\docker-install.sh craig@your-server:~/
+```
+
+Or on your-server with the GitHub CLI, logged in as your normal user (`gh auth login`; not with `sudo`):
+
+```bash
+gh api -H "Accept: application/vnd.github.raw" repos/craig0r/focus-tasks/contents/deploy/docker-install.sh > ~/docker-install.sh
+```
+
+**2. Run it on your-server** as your normal user, not root. It uses `sudo` itself where needed:
+
+```bash
+chmod +x ~/docker-install.sh
+~/docker-install.sh
+```
+
+It installs Docker if needed and asks once for the classic `read:packages` token (see step 2 below for how to create it). Then it writes `/opt/focus-tasks/docker-compose.yml` and `.env`, starts the container, runs the checks, and prints the sync token to enter in the app.
+
+**3.** Set up the reverse proxy (step 4), then run `~/docker-install.sh --check` again until the public checks pass.
+
+Settings can be overridden with environment variables, for example `BIND=192.168.1.20 ~/docker-install.sh` if the proxy runs on another machine. `--help` lists them all.
+
+## Testing the deployment
+
+Run:
+
+```bash
+~/docker-install.sh --check
+```
+
+It checks, in order:
+
+1. The compose file and `.env` exist, and `.env` has a sync token.
+2. The container is running, Docker's healthcheck reports **healthy**, and the restart policy is `unless-stopped`, so it comes back after a reboot.
+3. Locally on `127.0.0.1:8087`:
+   - `/health` answers `{"ok":true,"version":"1"}`.
+   - `/sync` refuses requests without the token (**401**) and accepts the token from `.env` (**200**).
+4. A backup file exists in `/data/backups`.
+5. Through `https://tasks.example.com`: the same `/health`, 401 and 200 checks. This proves the proxy, TLS and the `Authorization` header all get through. Until the proxy is set up, it just tells you the URL isn't reachable yet.
+
+The same checks by hand:
+
+```bash
+cd /opt/focus-tasks
+docker compose ps                                   # STATUS should say "Up … (healthy)"
+docker compose logs --tail 20                       # "sync server on :8080", "Backup written: …"
+curl -s http://127.0.0.1:8087/health                # {"ok":true,"version":"1"}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8087/sync      # 401
+TOKEN=$(sed -n 's/^SYNC_TOKEN=//p' .env)
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8087/sync?since=0&limit=5'
+# {"changes":[],"next_since":0,"more":false} on a fresh server
+curl -s https://tasks.example.com/health          # from any machine, once the proxy is set up
+```
+
+**End to end in the app:**
+
+1. In Focus Tasks open **Settings → Sync…**, turn sync on, paste the token, and press **Test connection**. It should say "Connected. The server accepted the token."
+2. **Save.** The sidebar cloud icon turns to a tick and the dialog says "Synced just now".
+3. On your-server, run the token `curl` above again: it now returns your tasks as `changes`.
+4. A second install with the same URL and token receives them.
+
+**Restarts:** run `sudo reboot` (or `docker compose restart`), then `--check` again. The container should be back without you doing anything, and the data should still be there.
+
+## Manual install (what the script does)
+
 ## 1. Prerequisites on your-server
 
 ```bash
