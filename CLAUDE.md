@@ -198,7 +198,7 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Light/dark/system theme
 - Keyboard shortcuts: `Ctrl+N` new task, `Ctrl+F` search, `Ctrl+D` toggle My Day, `Ctrl+T` toggle important, `Ctrl+Enter` complete, `Del` delete (with undo snackbar)
 - Undo for complete/delete/move
-- Import from Microsoft To Do (see §7)
+- ~~Import from Microsoft To Do~~ (skipped, see §7)
 
 **Decisions made while implementing (Milestone 3):**
 - **App layering:** `app/lib/data/` holds drift (`db/`) and repositories that return `core` models. `app/lib/providers/` holds Riverpod providers plus `TaskActions`, the user-level operations that return `UndoAction`s. `app/lib/ui/` holds widgets only.
@@ -256,7 +256,9 @@ Shared lists, task assignment, Outlook flagged email, Planner/Teams integration,
 
 ---
 
-## 7. Microsoft To Do import
+## 7. Microsoft To Do import — skipped (2026-12-02)
+
+**Dropped by the owner:** not worth it for a single-user app. Kept below for reference only; don't build it unless asked.
 
 - Microsoft Graph To Do API: `/me/todo/lists`, `/me/todo/lists/{id}/tasks`, `/tasks/{id}/checklistItems` (steps), attachments (later), `linkedResources` (ignore).
 - Auth: MSAL device-code flow with a public-client Azure app registration; delegated scope `Tasks.Read` (+ `offline_access` not required for one-shot import). Must work with **personal** Microsoft accounts.
@@ -277,7 +279,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 5. **Compact always-on-top mode** — per §6.
 6. **Pomodoro** — timer, tray, taskbar progress, notifications, stats.
 7. **Sync server + client sync** — §4, Dockerfile, deploy notes; two Windows installs stay in sync, offline edits reconcile.
-8. **Microsoft To Do import** — §7.
+8. ~~**Microsoft To Do import**~~ — skipped (see §7).
 9. **Packaging (Windows)** — MSIX or Inno Setup installer, start-with-Windows option, auto-update check (manual download is fine).
 10. **Linux** — build, tray, notifications, compact mode (X11) + Wayland docs.
 11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
