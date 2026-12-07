@@ -2,6 +2,8 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include <cstring>
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -11,8 +13,19 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// True when started with --background (start at sign-in): the app then
+// lives in the tray until the user opens it.
+static gboolean started_in_background(MyApplication* self) {
+  for (char** arg = self->dart_entrypoint_arguments; arg != nullptr && *arg;
+       arg++) {
+    if (strcmp(*arg, "--background") == 0) return TRUE;
+  }
+  return FALSE;
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
+  if (started_in_background(self)) return;
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
@@ -34,6 +47,9 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Focus Tasks");
+  // Matches the icon and .desktop file installed by scripts/linux/install.sh
+  // (named after APPLICATION_ID, which is also the Wayland app_id).
+  gtk_window_set_icon_name(window, APPLICATION_ID);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

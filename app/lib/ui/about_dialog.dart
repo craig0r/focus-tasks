@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/services/platform_services.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
@@ -77,7 +78,12 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
   String _status(UpdateState s, AppVersion? current, Clock clock) {
     if (s.checking) return 'Checking…';
     if (s.error case final e?) return e;
-    if (s.available case final r?) return 'Version ${r.version} is available.';
+    if (s.available case final r?) {
+      return ref.read(builtFromSourceProvider)
+          ? 'Version ${r.version} is available. Update with '
+                '$sourceUpdateCommand in your checkout.'
+          : 'Version ${r.version} is available.';
+    }
     if (!s.hasToken) {
       return 'Automatic checks are off (the repository is private). '
           '"Check for updates" opens the Releases page.';
@@ -176,10 +182,10 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
                 ),
               )
             else ...[
-              const Text(
+              Text(
                 'Create a fine-grained token: Repository access → Only '
                 'select repositories → focus-tasks; Permissions → Contents: '
-                'Read-only. It is stored in Windows Credential Manager. Leave '
+                'Read-only. It is stored in $secretStoreName. Leave '
                 'empty and save to remove it.',
               ),
               TextButton(

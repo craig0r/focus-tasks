@@ -166,6 +166,29 @@ void main() {
     expect(requests, hasLength(1));
   });
 
+  test('a source build (Linux) opens the release page, not the .exe', () async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        servicesProvider.overrideWithValue(device.services),
+        secretStoreProvider.overrideWithValue(secrets),
+        urlLauncherProvider.overrideWithValue(urls),
+        launchAtLoginProvider.overrideWithValue(startup),
+        builtFromSourceProvider.overrideWithValue(true),
+        appVersionProvider.overrideWith(
+          (ref) async => const AppVersion(0, 9, 0),
+        ),
+        updateHttpClientProvider.overrideWithValue(
+          MockClient((r) async => github(r)),
+        ),
+      ],
+    )..listen(updateProvider, (_, _) {});
+    await idle();
+    await updates().setToken('t');
+    updates().download();
+    expect(urls.opened.single, endsWith('/releases/tag/v0.9.1'));
+  });
+
   test('a release without an installer downloads from its page', () async {
     github = (_) =>
         http.Response(jsonEncode(release('v1.0.0', withInstaller: false)), 200);

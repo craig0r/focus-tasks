@@ -2,6 +2,16 @@ import 'dart:io';
 
 import 'package:nativeapi/nativeapi.dart' as na;
 
+/// Where secrets (sync token, GitHub token) are kept, for UI text.
+String get secretStoreName => Platform.isWindows
+    ? 'Windows Credential Manager'
+    : Platform.isMacOS
+    ? 'the macOS Keychain'
+    : 'your desktop keyring (Secret Service)';
+
+/// Linux builds come from scripts/linux/install.sh, not an installer.
+bool get updatesFromSource => Platform.isLinux;
+
 /// Stable identity used for the startup entry, single-instance lock and
 /// notifications (matches the AUMID in LocalReminderNotifier).
 const appId = 'dev.focustasks.FocusTasks';

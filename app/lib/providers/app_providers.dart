@@ -42,6 +42,13 @@ final launchAtLoginProvider = Provider<LaunchAtLoginService>(
 
 final urlLauncherProvider = Provider<UrlLauncher>((ref) => NativeUrlLauncher());
 
+/// True for builds made by scripts/linux/install.sh (no installer to
+/// download; updating means re-running the script).
+final builtFromSourceProvider = Provider<bool>((ref) => updatesFromSource);
+
+/// How to update a source build.
+const sourceUpdateCommand = 'scripts/linux/install.sh --update';
+
 /// "Start Focus Tasks when I sign in" (device-local by nature: it's a
 /// Windows startup entry for this PC).
 class StartupController extends Notifier<bool> {
@@ -245,9 +252,14 @@ class UpdateController extends Notifier<UpdateState> {
   /// Opens the installer download (or the release page) in the browser.
   void download() {
     final release = state.available ?? state.latest;
+    // Source builds (Linux) update with the install script; the release
+    // page has the notes. The installer asset is Windows-only.
+    final installer = ref.read(builtFromSourceProvider)
+        ? null
+        : release?.installerUrl;
     ref
         .read(urlLauncherProvider)
-        .open(release?.installerUrl ?? release?.pageUrl ?? releasesPageUrl);
+        .open(installer ?? release?.pageUrl ?? releasesPageUrl);
   }
 
   void openReleasesPage() =>

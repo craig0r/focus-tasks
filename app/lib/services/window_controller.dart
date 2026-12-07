@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:window_manager/window_manager.dart' as wm;
+
+/// Window titles; window-manager rules match the compact one.
+const normalWindowTitle = 'Focus Tasks';
+const compactWindowTitle = 'Focus Tasks (compact)';
 
 /// The app window, as compact mode needs it. A fake stands in for tests.
 abstract interface class WindowController {
@@ -108,9 +113,15 @@ class NativeWindowController implements WindowController {
     final window = _window;
     if (window == null) return;
     window
-      ..setFrameless(compact)
+      // Linux keeps its title bar: dragging a frameless window from Flutter
+      // isn't reliable there (Wayland wants the original mouse-press event),
+      // and the title bar always lets the user move it.
+      ..setFrameless(compact && !Platform.isLinux)
       ..minimumSize = compact ? compactMinimum : normalMinimum
-      ..isAlwaysOnTop = compact && pinned;
+      ..isAlwaysOnTop = compact && pinned
+      // A distinct title lets compositor rules (KWin, Hyprland) target the
+      // compact window, e.g. to keep it above on Wayland (docs/linux.md).
+      ..title = compact ? compactWindowTitle : normalWindowTitle;
     if (!compact) window.opacity = 1;
   }
 

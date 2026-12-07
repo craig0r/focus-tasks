@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
+import 'package:focus_tasks/services/platform_services.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
@@ -172,7 +173,7 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
                 hintText: _initial.hasToken
                     ? 'Saved (leave blank to keep)'
                     : null,
-                helperText: 'Stored in Windows Credential Manager',
+                helperText: 'Stored in $secretStoreName',
                 suffixIcon: IconButton(
                   tooltip: _showToken ? 'Hide token' : 'Show token',
                   icon: Icon(
