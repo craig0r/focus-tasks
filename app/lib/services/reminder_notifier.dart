@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -40,7 +41,8 @@ int notificationId(String taskId) {
   return hash & 0x7fffffff;
 }
 
-/// `flutter_local_notifications`: Windows toasts (and Linux for later).
+/// `flutter_local_notifications`: Windows toasts and Linux (freedesktop)
+/// notifications.
 class LocalReminderNotifier implements ReminderNotifier {
   final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -64,6 +66,9 @@ class LocalReminderNotifier implements ReminderNotifier {
       ),
       onDidReceiveNotificationResponse: handle,
     );
+    // Linux has no "launched by a notification" (and the plugin doesn't
+    // implement the call there).
+    if (Platform.isLinux) return;
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if ((launch?.didNotificationLaunchApp ?? false) &&
         launch?.notificationResponse != null) {

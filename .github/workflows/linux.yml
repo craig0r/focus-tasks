@@ -55,6 +55,7 @@ jobs:
           set -e
           cat smoke.log
           if [ "$code" != 124 ]; then echo "App exited early with code $code"; exit 1; fi
+          if grep -q "Unhandled Exception" smoke.log; then echo "Unhandled Dart exception on start"; exit 1; fi
 
       - name: Update and uninstall
         run: |
