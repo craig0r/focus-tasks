@@ -1,5 +1,15 @@
 # Changelog
 
+## Milestone 10 — Linux, built from source (2026-12-07)
+
+- **`scripts/linux/install.sh`:** installs build dependencies (Arch/CachyOS, Debian/Ubuntu, Fedora, openSUSE), uses the Flutter version in `.flutter-version` or clones it once, builds a release, and installs it per-user with a `focus-tasks` launcher, an app-menu entry (with a Compact mode action) and an icon. `--update` pulls and rebuilds; `--uninstall` removes the app and its autostart entry and keeps your data. No binary packages.
+- **Linux runner:** honours `--background` (start hidden in the tray) and uses the app id as the window icon name.
+- **Compact mode:** the window title becomes "Focus Tasks (compact)" on all platforms, so compositor rules can target it. On Linux the compact window keeps its title bar, because a frameless drag isn't reliable on Wayland.
+- **Wording:** secret-storage text names the platform's keyring instead of Windows Credential Manager. On source builds, an available update points to `install.sh --update` and the release page.
+- **Docs:** `docs/linux.md` covers install and update, plus per-desktop notes for KDE Plasma, GNOME and Hyprland: tray, keep-above rules, global shortcut, keyring and autostart.
+- **CI:** `.github/workflows/linux.yml` runs the install script on Ubuntu (then analyze, tests, desktop-file validation, a smoke start under Xvfb, and uninstall) and in an Arch container. `release.yml` now reads `.flutter-version` too.
+- **Not yet tried on a real Linux desktop:** the owner will check on CachyOS.
+
 ## Milestone 9 — Windows packaging (2026-12-02)
 
 - **Installer (`app/installer/focus_tasks.iss`, Inno Setup 6):**

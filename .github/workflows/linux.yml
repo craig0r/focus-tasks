@@ -1,0 +1,82 @@
+# Builds and tests the Linux app with scripts/linux/install.sh, the same way
+# a user installs it: on Ubuntu (apt path, plus the app tests and a smoke
+# start under a virtual display) and in an Arch container (pacman path, as
+# used by CachyOS).
+name: Linux
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/**
+      - packages/core/**
+      - scripts/linux/**
+      - .flutter-version
+      - .github/workflows/linux.yml
+  workflow_dispatch:
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install with scripts/linux/install.sh
+        run: bash scripts/linux/install.sh
+
+      - name: Check the installed files
+        run: |
+          set -eu
+          test -x "$HOME/.local/share/focus-tasks/focus_tasks"
+          test -L "$HOME/.local/bin/focus-tasks"
+          test -f "$HOME/.local/share/icons/hicolor/scalable/apps/dev.focustasks.focus_tasks.svg"
+          sudo apt-get install -y -qq desktop-file-utils >/dev/null
+          desktop-file-validate "$HOME/.local/share/applications/dev.focustasks.focus_tasks.desktop"
+
+      - name: Analyze and test the app on Linux
+        working-directory: app
+        run: |
+          FLUTTER="$HOME/.local/share/focus-tasks-flutter/bin/flutter"
+          "$FLUTTER" analyze --fatal-infos
+          "$FLUTTER" test
+
+      - name: Smoke start (virtual display)
+        run: |
+          sudo apt-get install -y -qq xvfb dbus-x11 >/dev/null
+          # Runs for 20 s: being stopped by `timeout` (exit 124) is a pass;
+          # any earlier exit means it crashed on start.
+          set +e
+          dbus-run-session -- xvfb-run -a timeout 20 "$HOME/.local/bin/focus-tasks" > smoke.log 2>&1
+          code=$?
+          set -e
+          cat smoke.log
+          if [ "$code" != 124 ]; then echo "App exited early with code $code"; exit 1; fi
+
+      - name: Update and uninstall
+        run: |
+          set -eu
+          bash scripts/linux/install.sh --uninstall
+          test ! -e "$HOME/.local/share/focus-tasks"
+          test ! -e "$HOME/.local/share/applications/dev.focustasks.focus_tasks.desktop"
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Prepare a non-root user with sudo
+        run: |
+          pacman -Syu --noconfirm --needed sudo git
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+
+      - uses: actions/checkout@v4
+
+      - name: Install with scripts/linux/install.sh (as builder)
+        run: |
+          chown -R builder "$GITHUB_WORKSPACE"
+          sudo -u builder -H bash -c "cd '$GITHUB_WORKSPACE' && bash scripts/linux/install.sh"
+          test -x /home/builder/.local/share/focus-tasks/focus_tasks

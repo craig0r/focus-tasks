@@ -290,6 +290,14 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
      - **Releases:** stay on the **private** repo. The update check uses `GET /repos/craig0r/focus-tasks/releases/latest` only when the owner has saved an optional fine-grained token (Contents: read-only, Credential Manager key `focus_tasks.github_token`). It runs daily (local `updates.last_check`) and respects a skipped version (`updates.skipped`). Without a token, "Check for updates" opens the Releases page. Updates are a manual download of the new installer.
      - **Versioning:** `app/pubspec.yaml` `version:` is the source of truth (Flutter writes it into the exe; `package_info_plus` reads it back).
 10. **Linux** — build, tray, notifications, compact mode (X11) + Wayland docs.
+   - **Decisions (Milestone 10):**
+     - **No binary packages:** Linux is **built from source** with `scripts/linux/install.sh`. It installs distro build deps (Arch/CachyOS, Debian/Ubuntu, Fedora, openSUSE), uses or clones the Flutter in `.flutter-version`, builds, and installs per-user to `~/.local/share/focus-tasks` with a `focus-tasks` launcher, `.desktop` entry and SVG icon. `--update` and `--uninstall` are supported. The owner tests on CachyOS (KDE Plasma) and may switch distros. User guide: `docs/linux.md`.
+     - **Build dependencies:** GTK 3, X11 and Xi (`nativeapi`'s build hook) and libsecret (`flutter_secure_storage_linux`). Tray, autostart and shortcuts use freedesktop interfaces: StatusNotifierItem over D-Bus (no appindicator library), XDG autostart (`~/.config/autostart/dev.focustasks.FocusTasks.desktop`), and X11 grabs or the Wayland GlobalShortcuts portal.
+     - **Ids:** the app id / Wayland `app_id` / desktop-file name / icon name is `dev.focustasks.focus_tasks` (`APPLICATION_ID`), with `StartupWMClass=focus_tasks`. Window titles are `Focus Tasks` and, in compact mode, `Focus Tasks (compact)` on all platforms, so compositor rules can target the compact window.
+     - **Compact mode on Linux keeps the title bar:** a Flutter-initiated move of a frameless window isn't reliable on Wayland. Always-on-top on Wayland is the compositor's call; `docs/linux.md` has KWin/GNOME/Hyprland recipes.
+     - **Runner:** `app/linux/runner/my_application.cc` skips showing the window for `--background` and sets the window icon name.
+     - **Updates:** Linux builds report `builtFromSourceProvider`. An available update says to run `scripts/linux/install.sh --update`, and "Download" opens the release page instead of the Windows installer.
+     - **CI:** `.github/workflows/linux.yml` runs `install.sh` end to end on Ubuntu (plus analyze/test, desktop-file validation, a 20 s smoke start under Xvfb, uninstall) and in an `archlinux` container (the pacman path, as a non-root user).
 11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
 12. **Optional** — CalDAV VTODO backend as alternative sync target; attachments; LLM parse fallback.
 
@@ -301,7 +309,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
 - All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone. `Clock.location` is the user's zone (default America/Toronto via the `timezone` package; the app will pass the user's setting). Use `clock.today()` for local dates and `clock.atLocal(date, h, m)` for reminder instants, never `DateTime.now()`.
 - Commit small, one concern per commit, imperative messages.
-- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). CI is two workflows. `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. `.github/workflows/release.yml` runs on `v*` tags (tests, release build, installer, GitHub Release). Ordinary pushes don't build the app, so run `scripts/check.ps1` locally before pushing.
+- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). CI is three workflows. `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. `.github/workflows/release.yml` runs on `v*` tags (tests, release build, installer, GitHub Release). `.github/workflows/linux.yml` builds and tests the Linux app with `scripts/linux/install.sh` on pushes touching the app. Ordinary pushes don't build the app, so run `scripts/check.ps1` locally before pushing.
 - When a decision in this file changes, update this file in the same commit.
 
 ## 10. Dev environment (Windows)
@@ -328,6 +336,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - Test core: `cd packages/core; dart test`
 - Server locally: `cd server; $env:SYNC_TOKEN='dev'; $env:DB_PATH='.\dev.db'; dart run bin/server.dart`
 - Everything (format, analyze, test across core/server/app): `.\scripts\check.ps1`
+- Linux (on a Linux machine): `scripts/linux/install.sh` (first time), `--update`, `--uninstall`. Flutter version for every build: `.flutter-version`.
 - Release: bump `version:` in `app/pubspec.yaml`, add a CHANGELOG entry, commit and push, then `git tag vX.Y.Z; git push origin vX.Y.Z`. `.github/workflows/release.yml` tests, builds and publishes `FocusTasks-Setup-X.Y.Z.exe` as a GitHub Release. Local installer build: `.\scripts\build-installer.ps1` (needs Inno Setup 6).
 
 ---
@@ -351,6 +360,8 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [ ] Deploy the sync server on your-server with `deploy/docker-install.sh` (then `--check`), per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, write the compose file and `.env` into `/opt/focus-tasks` (owned by the user, see the doc), `docker compose pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
 - [x] Milestone 8 (Microsoft To Do import) — skipped by the owner, 2026-12-02. Tasks will be re-entered by hand.
 - [x] Milestone 9 (Windows packaging) — 2026-12-02. First release: tag `v0.9.0`.
-- [ ] Install the released `FocusTasks-Setup-0.9.0.exe` on this PC, replacing the debug build, and optionally on a second PC to try sync end to end.
+- [x] Released `FocusTasks-Setup-0.9.0.exe` installed on this PC by the owner; compact mode confirmed working — 2026-12-07
+- [x] Milestone 10 (Linux, build from source) — 2026-12-07
+- [ ] Try Linux on CachyOS (KDE Plasma): `scripts/linux/install.sh`, then check the tray icon, a reminder notification, compact mode (+ the KWin keep-above rule from `docs/linux.md`), Ctrl+Alt+T via the portal, start at sign-in, and sync with the Windows install.
 
 Update this checklist as items are completed.
