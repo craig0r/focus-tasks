@@ -37,6 +37,9 @@ Flutter 3.50+ ships Material as the `material_ui` package: import `package:mater
 - nativeapi `Window.bounds = …` in one call mis-placed a large window being shrunk into a corner. `NativeWindowController` sets size, then position, and ignores move events for 600 ms after its own placement.
 - nativeapi reports the title-bar close / Alt+F4 (`WM_SYSCOMMAND SC_CLOSE`) as a cancelable `WindowCloseRequestedEvent`. A raw posted `WM_CLOSE` is not intercepted and closes the app. When testing close-to-tray from outside, send `SC_CLOSE` to the window.
 - Don't trust Riverpod `state` for "what's running" inside a multi-step async action: it may not reflect a write made moments ago. Pomodoro start/stop/skip query the database (`runningSession(await repo.all())`).
+- Linux: `flutter_secure_storage_linux` aborts the whole app (uncaught C++ `LibsecretError`) when no Secret Service is running. `SecureSecretStore` checks D-Bus for `org.freedesktop.secrets` first; without it, reads return null and writes throw `SecretStoreUnavailable`.
+- Linux: `flutter_local_notifications` doesn't implement `getNotificationAppLaunchDetails` there; calling it threw and stopped reminders from starting. It's skipped on Linux.
+- Tests read real platform getters (`Platform.isLinux`) unless overridden. Override providers such as `builtFromSourceProvider` so tests behave the same on Windows and Linux CI.
 - Widget tests with drift: create the in-memory database and do all database work inside the test's fake-async zone (no `tester.runAsync`). Await database futures by pumping (`settle()` in `test/widget_test.dart`), read with one-off `get()` queries (not `watch().first`), and pump about 1 s before and after `db.close()`.
 
 Verify current package versions and platform support with `flutter pub outdated` / pub.dev before adding; swap a package if it's unmaintained, and note the swap in this file.
