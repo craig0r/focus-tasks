@@ -140,11 +140,17 @@ class RecordingNotifier implements ReminderNotifier {
 class FakeSecretStore implements SecretStore {
   final values = <String, String>{};
 
+  /// Simulates Linux with no desktop keyring.
+  bool unavailable = false;
+
   @override
   Future<String?> read(String key) async => values[key];
 
   @override
   Future<void> write(String key, String? value) async {
+    if (unavailable && value != null && value.isNotEmpty) {
+      throw const SecretStoreUnavailable('No desktop keyring');
+    }
     if (value == null || value.isEmpty) {
       values.remove(key);
     } else {

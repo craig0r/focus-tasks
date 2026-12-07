@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
 import 'package:focus_tasks/services/platform_services.dart';
+import 'package:focus_tasks/services/secret_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -239,7 +240,12 @@ class UpdateController extends Notifier<UpdateState> {
   /// Saves (or clears, with null/empty) the optional GitHub token.
   Future<void> setToken(String? token) async {
     final clean = token?.trim();
-    await ref.read(secretStoreProvider).write(UpdateKeys.tokenSecret, clean);
+    try {
+      await ref.read(secretStoreProvider).write(UpdateKeys.tokenSecret, clean);
+    } on SecretStoreUnavailable catch (e) {
+      state = state.copyWith(error: e.message);
+      return;
+    }
     _token = clean;
     state = state.copyWith(
       hasToken: clean?.isNotEmpty ?? false,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
 import 'package:focus_tasks/services/platform_services.dart';
+import 'package:focus_tasks/services/secret_store.dart';
 import 'package:focus_tasks/ui/format.dart';
 import 'package:material_ui/material_ui.dart' hide Step;
 
@@ -115,9 +116,20 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
 
   Future<void> _save() async {
     setState(() => _busy = true);
-    await ref
-        .read(syncProvider.notifier)
-        .configure(enabled: _enabled, url: _url.text, token: _newToken);
+    try {
+      await ref
+          .read(syncProvider.notifier)
+          .configure(enabled: _enabled, url: _url.text, token: _newToken);
+    } on SecretStoreUnavailable catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _testOk = false;
+          _testResult = e.message;
+        });
+      }
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

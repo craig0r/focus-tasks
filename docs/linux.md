@@ -58,6 +58,6 @@ bind = CTRL ALT, T, exec, focus-tasks --compact
 
 Running `focus-tasks --compact` while the app is open switches the running copy to compact mode. That makes it a good command for a compositor key binding wherever the global shortcut isn't available.
 
-**Keyring (sync token):** tokens are stored through the Secret Service API. GNOME's keyring provides it. On KDE Plasma, KWallet provides it once enabled (System Settings → KWallet → enable), or install `gnome-keyring`. Without a keyring, the Sync dialog can't save the token.
+**Keyring (sync token):** tokens are stored through the Secret Service API. GNOME's keyring provides it. On KDE Plasma, KWallet provides it once enabled (System Settings → KWallet → enable), or install `gnome-keyring`. Without one the app still runs, but the Sync and update dialogs say they can't save a token until a keyring is running.
 
 **Closing the window** hides it in the tray, as on Windows. If your desktop shows no tray icon, run `focus-tasks` again to bring the window back, or quit with `pkill -x focus_tasks`.

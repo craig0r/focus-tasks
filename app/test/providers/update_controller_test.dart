@@ -199,6 +199,14 @@ void main() {
     expect(urls.opened.single, endsWith('/releases/tag/v1.0.0'));
   });
 
+  test('with no desktop keyring the token is not saved and says why', () async {
+    secrets.unavailable = true;
+    await updates().setToken('t');
+    expect(state().hasToken, isFalse);
+    expect(state().error, 'No desktop keyring');
+    expect(requests, isEmpty);
+  });
+
   test('removing the token stops automatic checks', () async {
     await updates().setToken('t');
     await updates().setToken('');
