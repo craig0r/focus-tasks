@@ -48,6 +48,8 @@ void main() {
       secretStoreProvider.overrideWithValue(secrets),
       urlLauncherProvider.overrideWithValue(urls),
       launchAtLoginProvider.overrideWithValue(startup),
+      // The Windows (installer) behaviour, whatever platform runs the tests.
+      builtFromSourceProvider.overrideWithValue(false),
       appVersionProvider.overrideWith((ref) async => const AppVersion(0, 9, 0)),
       updateHttpClientProvider.overrideWithValue(
         MockClient((r) async {
