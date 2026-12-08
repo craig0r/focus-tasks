@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Left-over tasks stay in My Day.** Open tasks that are overdue, or were added to an earlier day's My Day, appear in a red **Overdue** section at the top of My Day instead of disappearing. A task carried over without a due date shows a red "From yesterday" (or the date). Overdue tasks stay until you complete or reschedule them; "Overdue" is gone from Suggestions.
+- **In-app updates (Windows).** With your GitHub token saved in About & updates, the update banner offers **Install**. It downloads the new installer, checks it against GitHub's SHA-256, installs it silently, and restarts the app. Without a token it still opens the download in your browser.
 - **My Day includes tasks due today** automatically, without adding them by hand. They stay while they're due today. To take one out, change its due date. The detail pane and menu show "In My Day (due today)", and "Due today" is gone from Suggestions.
 
 ## Milestone 10 — Linux, built from source (2026-12-07)

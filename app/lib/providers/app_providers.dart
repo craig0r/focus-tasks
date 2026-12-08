@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
+import 'package:focus_tasks/providers/shell_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
 import 'package:focus_tasks/services/platform_services.dart';
 import 'package:focus_tasks/services/secret_store.dart';
+import 'package:focus_tasks/services/update_installer.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -83,6 +87,17 @@ abstract final class UpdateKeys {
   static const skipped = 'updates.skipped';
 }
 
+/// Runs a downloaded installer (in-app update); tests substitute a fake.
+final updateInstallerProvider = Provider<UpdateInstaller>(
+  (ref) => NativeUpdateInstaller(),
+);
+
+/// Whether this build can install updates itself: the Windows installer
+/// build. Source builds (Linux) update with the install script.
+final inAppInstallProvider = Provider<bool>(
+  (ref) => Platform.isWindows && !ref.watch(builtFromSourceProvider),
+);
+
 /// HTTP client for GitHub; tests substitute a MockClient.
 final updateHttpClientProvider = Provider<http.Client>((ref) {
   final client = http.Client();
@@ -99,6 +114,8 @@ final class UpdateState {
     this.latest,
     this.lastChecked,
     this.error,
+    this.installing = false,
+    this.progress,
   });
 
   /// With a token the app checks automatically; without one, "Check for
@@ -114,6 +131,12 @@ final class UpdateState {
   final DateTime? lastChecked;
   final String? error;
 
+  /// Downloading (then starting) the installer for an in-app update.
+  final bool installing;
+
+  /// Download progress 0..1 while [installing], if the size is known.
+  final double? progress;
+
   UpdateState copyWith({
     bool? hasToken,
     bool? checking,
@@ -123,6 +146,9 @@ final class UpdateState {
     DateTime? lastChecked,
     String? error,
     bool clearError = false,
+    bool? installing,
+    double? progress,
+    bool clearProgress = false,
   }) => UpdateState(
     hasToken: hasToken ?? this.hasToken,
     checking: checking ?? this.checking,
@@ -130,6 +156,8 @@ final class UpdateState {
     latest: latest ?? this.latest,
     lastChecked: lastChecked ?? this.lastChecked,
     error: clearError ? null : (error ?? this.error),
+    installing: installing ?? this.installing,
+    progress: clearProgress ? null : (progress ?? this.progress),
   );
 }
 
@@ -253,6 +281,126 @@ class UpdateController extends Notifier<UpdateState> {
       clearError: true,
     );
     if (clean?.isNotEmpty ?? false) await check(manual: true);
+  }
+
+  /// Whether [install] can update in the app: the Windows installer build,
+  /// a saved token, and a release with an installer asset.
+  bool get canInstall {
+    final release = state.available ?? state.latest;
+    return ref.read(inAppInstallProvider) &&
+        (_token?.isNotEmpty ?? false) &&
+        release?.installerAssetUrl != null;
+  }
+
+  /// In-app update: downloads the installer with the token, checks its
+  /// SHA-256 when GitHub reports one, starts it silently and quits. The
+  /// installer replaces the files and starts the new version. Without
+  /// [canInstall] it falls back to [download].
+  Future<void> install() async {
+    final release = state.available ?? state.latest;
+    final assetUrl = release?.installerAssetUrl;
+    final token = _token;
+    if (release == null || !canInstall || assetUrl == null || token == null) {
+      download();
+      return;
+    }
+    state = state.copyWith(
+      installing: true,
+      clearProgress: true,
+      clearError: true,
+    );
+    try {
+      final file = await _downloadInstaller(release, assetUrl, token);
+      await ref.read(updateInstallerProvider).start(file.path);
+      ref.read(desktopShellProvider).quit();
+    } on _UpdateError catch (e) {
+      state = state.copyWith(installing: false, error: e.message);
+    } on Object catch (e) {
+      state = state.copyWith(
+        installing: false,
+        error: 'Could not download the update ($e)',
+      );
+    }
+  }
+
+  Future<File> _downloadInstaller(
+    ReleaseInfo release,
+    String assetUrl,
+    String token,
+  ) async {
+    final client = ref.read(updateHttpClientProvider);
+    // The asset API answers with a redirect to a signed download URL, which
+    // must be fetched without the GitHub token.
+    var response = await client
+        .send(
+          http.Request('GET', Uri.parse(assetUrl))
+            ..followRedirects = false
+            ..headers.addAll({
+              'accept': 'application/octet-stream',
+              'authorization': 'Bearer $token',
+              'x-github-api-version': '2022-11-28',
+              'user-agent': 'FocusTasks',
+            }),
+        )
+        .timeout(const Duration(seconds: 30));
+    final location = response.headers['location'];
+    if (response.statusCode >= 300 &&
+        response.statusCode < 400 &&
+        location != null) {
+      await response.stream.drain<void>();
+      response = await client
+          .send(
+            http.Request('GET', Uri.parse(assetUrl).resolve(location))
+              ..headers['user-agent'] = 'FocusTasks',
+          )
+          .timeout(const Duration(seconds: 30));
+    }
+    if (response.statusCode == 401) {
+      throw const _UpdateError('GitHub rejected the token');
+    }
+    if (response.statusCode != 200) {
+      throw _UpdateError('Download failed (HTTP ${response.statusCode})');
+    }
+
+    final dir = await Directory.systemTemp.createTemp('focus-tasks-update-');
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}'
+      'FocusTasks-Setup-${release.version}.exe',
+    );
+    final sink = file.openWrite();
+    final total = response.contentLength;
+    var received = 0;
+    var shown = 0.0;
+    try {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 60),
+      )) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total != null && total > 0) {
+          final p = received / total;
+          if (p - shown >= 0.02 || p >= 1) {
+            shown = p;
+            state = state.copyWith(progress: p);
+          }
+        }
+      }
+    } finally {
+      await sink.close();
+    }
+    if (received == 0) throw const _UpdateError('The download was empty');
+
+    final expected = release.installerSha256;
+    if (expected != null) {
+      final actual = (await sha256.bind(file.openRead()).first).toString();
+      if (actual != expected) {
+        await file.delete();
+        throw const _UpdateError(
+          "The download didn't match its checksum; not installing it",
+        );
+      }
+    }
+    return file;
   }
 
   /// Opens the installer download (or the release page) in the browser.

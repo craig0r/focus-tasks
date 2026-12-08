@@ -16,7 +16,8 @@ class UpdateBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final release = ref.watch(updateProvider).available;
+    final updates = ref.watch(updateProvider);
+    final release = updates.available;
     if (release == null) return const SizedBox.shrink();
     final controller = ref.read(updateProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
@@ -34,25 +35,54 @@ class UpdateBanner extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Focus Tasks ${release.version} is available.',
+                  updates.installing
+                      ? 'Downloading Focus Tasks ${release.version}…'
+                      : 'Focus Tasks ${release.version} is available.',
                   style: TextStyle(color: scheme.onPrimaryContainer),
                 ),
               ),
-              TextButton(
-                onPressed: () => unawaited(controller.skip()),
-                child: const Text('Skip this version'),
-              ),
-              FilledButton(
-                key: const Key('update-download'),
-                onPressed: controller.download,
-                child: const Text('Download'),
-              ),
+              if (updates.installing)
+                SizedBox(
+                  width: 120,
+                  child: LinearProgressIndicator(
+                    key: const Key('update-progress'),
+                    value: updates.progress,
+                  ),
+                )
+              else ...[
+                TextButton(
+                  onPressed: () => unawaited(controller.skip()),
+                  child: const Text('Skip this version'),
+                ),
+                _InstallButton(controller: controller),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// "Install" (download and run the installer in the app) where possible,
+/// otherwise "Download" (open it in the browser).
+class _InstallButton extends StatelessWidget {
+  const new({required this.controller});
+
+  final UpdateController controller;
+
+  @override
+  Widget build(BuildContext context) => controller.canInstall
+      ? FilledButton(
+          key: const Key('update-install'),
+          onPressed: () => unawaited(controller.install()),
+          child: const Text('Install'),
+        )
+      : FilledButton(
+          key: const Key('update-download'),
+          onPressed: controller.download,
+          child: const Text('Download'),
+        );
 }
 
 Future<void> showAboutAndUpdates(BuildContext context) =>
@@ -76,6 +106,12 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
   }
 
   String _status(UpdateState s, AppVersion? current, Clock clock) {
+    if (s.installing) {
+      final p = s.progress;
+      return p == null
+          ? 'Downloading the update…'
+          : 'Downloading the update… ${(p * 100).round()} %';
+    }
     if (s.checking) return 'Checking…';
     if (s.error case final e?) return e;
     if (s.available case final r?) {
@@ -153,11 +189,8 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('Check for updates'),
                 ),
-                if (updates.available != null) ...[
-                  FilledButton(
-                    onPressed: controller.download,
-                    child: const Text('Download'),
-                  ),
+                if (updates.available != null && !updates.installing) ...[
+                  _InstallButton(controller: controller),
                   TextButton(
                     onPressed: () => unawaited(controller.skip()),
                     child: const Text('Skip this version'),

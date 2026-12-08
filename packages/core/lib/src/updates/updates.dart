@@ -64,6 +64,8 @@ final class ReleaseInfo {
     required this.version,
     required this.pageUrl,
     this.installerUrl,
+    this.installerAssetUrl,
+    this.installerSha256,
     this.notes = '',
   });
 
@@ -75,6 +77,8 @@ final class ReleaseInfo {
     final page = json['html_url'];
     if (version == null || page is! String) return null;
     String? installer;
+    String? assetUrl;
+    String? sha256;
     final assets = json['assets'];
     if (assets is List) {
       for (final a in assets) {
@@ -86,6 +90,13 @@ final class ReleaseInfo {
             name.toLowerCase().endsWith('.exe') &&
             name.toLowerCase().contains('setup')) {
           installer = url;
+          final api = a['url'];
+          assetUrl = api is String ? api : null;
+          // GitHub publishes "sha256:<hex>" for each asset.
+          final digest = a['digest'];
+          sha256 = digest is String && digest.startsWith('sha256:')
+              ? digest.substring(7).toLowerCase()
+              : null;
         }
       }
     }
@@ -94,6 +105,8 @@ final class ReleaseInfo {
       version: version,
       pageUrl: page,
       installerUrl: installer,
+      installerAssetUrl: assetUrl,
+      installerSha256: sha256,
       notes: body is String ? body : '',
     );
   }
@@ -101,8 +114,16 @@ final class ReleaseInfo {
   final AppVersion version;
   final String pageUrl;
 
-  /// The `…Setup….exe` asset, if attached.
+  /// The `…Setup….exe` asset, if attached (browser download link).
   final String? installerUrl;
+
+  /// The same asset's API URL: with a token and `Accept:
+  /// application/octet-stream` it downloads the file, also from a private
+  /// repository.
+  final String? installerAssetUrl;
+
+  /// The installer's SHA-256 (lower-case hex) as GitHub reports it.
+  final String? installerSha256;
   final String notes;
 }
 

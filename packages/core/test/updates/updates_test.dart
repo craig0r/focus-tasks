@@ -56,6 +56,8 @@ void main() {
             {
               'name': 'FocusTasks-Setup-0.9.1.exe',
               'browser_download_url': 'https://x/setup',
+              'url': 'https://api.github.com/repos/o/r/releases/assets/7',
+              'digest': 'sha256:ABC123',
             },
           ],
         ),
@@ -63,6 +65,11 @@ void main() {
       expect(r.version, v('0.9.1'));
       expect(r.pageUrl, endsWith('/tag/v0.9.1'));
       expect(r.installerUrl, 'https://x/setup');
+      expect(
+        r.installerAssetUrl,
+        'https://api.github.com/repos/o/r/releases/assets/7',
+      );
+      expect(r.installerSha256, 'abc123');
       expect(r.notes, 'Notes');
     });
 
