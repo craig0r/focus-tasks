@@ -47,7 +47,11 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
     for (final section in view.sections) {
       if (section.title != null) {
         slivers.add(
-          _sectionHeader(context, '${section.title}  ${section.tasks.length}'),
+          _sectionHeader(
+            context,
+            '${section.title}  ${section.tasks.length}',
+            warning: section.warning,
+          ),
         );
       }
       if (view.canReorder && section.title == null) {
@@ -229,17 +233,27 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
     );
   }
 
-  Widget _sectionHeader(BuildContext context, String text) =>
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-          child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  Widget _sectionHeader(
+    BuildContext context,
+    String text, {
+    bool warning = false,
+  }) {
+    final theme = Theme.of(context);
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+        child: Text(
+          text,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: warning ? theme.colorScheme.error : null,
+          ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 const Map<SuggestionGroup, String> _suggestionTitles = {
-  SuggestionGroup.overdue: 'Overdue',
   SuggestionGroup.dueSoon: 'Due soon',
   SuggestionGroup.recentlyAdded: 'Recently added',
 };

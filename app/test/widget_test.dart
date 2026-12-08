@@ -10,6 +10,7 @@ import 'package:focus_tasks/app.dart';
 import 'package:focus_tasks/data/app_services.dart';
 import 'package:focus_tasks/data/db/database.dart';
 import 'package:focus_tasks/data/db/mappers.dart';
+import 'package:focus_tasks/data/repositories/settings_repository.dart';
 import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
@@ -209,6 +210,53 @@ void main() {
     final rent = (await allTasks(tester))
         .singleWhere((t) => t.title == 'Pay rent');
     expect(rent.myDayDate, isNull, reason: 'in My Day because it is due');
+  });
+
+  testWidgets('left-over tasks stay in My Day, red and on top', (tester) async {
+    await boot(tester);
+    final listId = (await settle(
+      tester,
+      services.settings.get(SettingKeys.defaultListId),
+    ))!;
+    final yesterday = LocalDate(2026, 12, 1);
+    for (final (title, due, myDay) in [
+      ('Today thing', null, LocalDate(2026, 12, 2)),
+      ('Missed bill', yesterday, null),
+      ('Unfinished', null, yesterday),
+      ('Done yesterday', null, yesterday),
+    ]) {
+      final t = await settle(
+        tester,
+        services.tasks.create(
+          listId: listId,
+          title: title,
+          dueDate: due,
+          myDayDate: myDay,
+        ),
+      );
+      if (title == 'Done yesterday') {
+        await settle(tester, services.tasks.setCompleted(t, completed: true));
+      }
+    }
+    await flush(tester);
+
+    expect(find.text('Overdue  2'), findsOneWidget);
+    expect(find.text('Done yesterday'), findsNothing);
+    final overdueTop = tester.getTopLeft(find.text('Overdue  2')).dy;
+    final todayTop = tester.getTopLeft(find.text('Today thing')).dy;
+    for (final title in ['Missed bill', 'Unfinished']) {
+      final y = tester.getTopLeft(find.text(title)).dy;
+      expect(y, greaterThan(overdueTop), reason: title);
+      expect(y, lessThan(todayTop), reason: '$title floats to the top');
+    }
+    final error = Theme.of(tester.element(find.text('Unfinished')))
+        .colorScheme
+        .error;
+    expect(
+      tester.widget<Text>(find.text('From yesterday')).style?.color,
+      error,
+    );
+    expect(tester.widget<Text>(find.text('Yesterday')).style?.color, error);
   });
 
   testWidgets('Backspace right after a match keeps it as text', (tester) async {

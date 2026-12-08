@@ -91,7 +91,7 @@ class _TileBody extends ConsumerWidget {
 
     final details = <Widget>[
       if (showListName && list != null) Text(list.name, style: muted),
-      if (task.isInMyDay(today))
+      if (task.isAddedToMyDay(today) || task.isDueOn(today))
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -102,6 +102,19 @@ class _TileBody extends ConsumerWidget {
             ),
             const SizedBox(width: 3),
             Text('My Day', style: muted),
+          ],
+        )
+      else if (task.isCarriedOver(today) && task.myDayDate != null)
+        // Left in an earlier My Day and not done: carried over, in red.
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wb_sunny_outlined, size: 13, color: scheme.error),
+            const SizedBox(width: 3),
+            Text(
+              formatCarriedOver(task.myDayDate!, today),
+              style: muted.copyWith(color: scheme.error),
+            ),
           ],
         ),
       if (steps.isNotEmpty)
@@ -262,10 +275,12 @@ Future<void> showTaskMenu(
     items: [
       PopupMenuItem(
         value: 'myday',
-        enabled: !task.isDueOn(today),
+        enabled: !task.isDueOn(today) && !task.isOverdue(today),
         child: Text(
           task.isDueOn(today)
               ? 'In My Day (due today)'
+              : task.isOverdue(today)
+              ? 'In My Day (overdue)'
               : task.isInMyDay(today)
               ? 'Remove from My Day'
               : 'Add to My Day',

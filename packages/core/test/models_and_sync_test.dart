@@ -75,10 +75,13 @@ void main() {
       expect(task.meta.deleted, isFalse);
     });
 
-    test('My Day membership is by date', () {
+    test('My Day membership is by date; open tasks carry over', () {
       final task = records[2] as Task;
       expect(task.isInMyDay(LocalDate(2026, 11, 30)), isTrue);
-      expect(task.isInMyDay(LocalDate(2026, 12, 1)), isFalse);
+      expect(task.isLateForMyDay(LocalDate(2026, 11, 30)), isFalse);
+      expect(task.isInMyDay(LocalDate(2026, 12, 1)), task.completedAt == null);
+      final done = task.copyWith(completedAt: DateTime.utc(2026, 11, 30));
+      expect(done.isInMyDay(LocalDate(2026, 12, 1)), isFalse);
     });
 
     test('a task due today is in My Day without being added', () {

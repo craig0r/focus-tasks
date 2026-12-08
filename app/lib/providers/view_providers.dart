@@ -94,11 +94,14 @@ final selectedTaskProvider = Provider<Task?>((ref) {
 });
 
 final class TaskSection {
-  const new(this.title, this.tasks);
+  const new(this.title, this.tasks, {this.warning = false});
 
   /// Null for the main, untitled section.
   final String? title;
   final List<Task> tasks;
+
+  /// Shown in the error colour (My Day's overdue section).
+  final bool warning;
 }
 
 /// Everything the task-list pane renders, derived from the selection.
@@ -249,11 +252,31 @@ final ProviderFamily<TaskViewData, Selection> taskViewForProvider =
               final mode = ref.watch(smartSortModeProvider(smart));
               final show = ref.watch(smartShowCompletedProvider(smart));
               final parts = split(members);
+              // My Day: tasks left over from earlier days come first, under
+              // a red "Overdue" heading, oldest due first.
+              final late = smart == SmartList.myDay
+                  ? [
+                      for (final t in parts.active)
+                        if (t.isLateForMyDay(today)) t,
+                    ]
+                  : const <Task>[];
+              final rest = [
+                for (final t in parts.active)
+                  if (!late.contains(t)) t,
+              ];
               return TaskViewData(
                 title: title,
                 smart: smart,
                 sortMode: mode,
-                sections: [TaskSection(null, sortTasks(parts.active, mode))],
+                sections: [
+                  if (late.isNotEmpty)
+                    TaskSection(
+                      'Overdue',
+                      sortTasks(late, SortMode.due),
+                      warning: true,
+                    ),
+                  TaskSection(null, sortTasks(rest, mode)),
+                ],
                 completed: show ? parts.done : const [],
                 showCompleted: show,
                 quickAddMyDay: smart == SmartList.myDay ? today : null,

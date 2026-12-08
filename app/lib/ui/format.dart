@@ -20,6 +20,13 @@ String formatDue(LocalDate d, LocalDate today) {
   return formatDate(d, today);
 }
 
+/// "From yesterday" / "From Mon 7 Dec": when a task carried over in My Day
+/// was added to it.
+String formatCarriedOver(LocalDate added, LocalDate today) =>
+    added == today.addDays(-1)
+    ? 'From yesterday'
+    : 'From ${formatDate(added, today)}';
+
 /// "3:00 PM" in the clock's zone.
 String formatTime(DateTime instant, Clock clock) {
   final t = clock.localTime(instant);

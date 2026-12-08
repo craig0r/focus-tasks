@@ -45,6 +45,18 @@ class _TaskDetail extends ConsumerWidget {
     final steps = ref.watch(stepsByTaskProvider).value?[task.id] ?? const [];
     final lists = ref.watch(listsProvider).value ?? const <TaskList>[];
     final repo = ref.read(tasksRepoProvider);
+    // Due today or overdue: in My Day until done or rescheduled.
+    final pinnedToMyDay = task.isDueOn(today) || task.isOverdue(today);
+    final added = task.myDayDate;
+    final myDayLabel = task.isDueOn(today)
+        ? 'In My Day (due today)'
+        : task.isOverdue(today)
+        ? 'In My Day (overdue)'
+        : task.isCarriedOver(today) && added != null
+        ? 'In My Day (${formatCarriedOver(added, today).toLowerCase()})'
+        : task.isInMyDay(today)
+        ? 'Added to My Day'
+        : 'Add to My Day';
 
     Future<void> pickDue() async {
       final picked = await showDatePicker(
@@ -209,17 +221,11 @@ class _TaskDetail extends ConsumerWidget {
                         Icons.wb_sunny_outlined,
                         color: task.isInMyDay(today) ? scheme.primary : null,
                       ),
-                      title: Text(
-                        task.isDueOn(today)
-                            ? 'In My Day (due today)'
-                            : task.isInMyDay(today)
-                            ? 'Added to My Day'
-                            : 'Add to My Day',
-                      ),
-                      trailing: task.isInMyDay(today) && !task.isDueOn(today)
+                      title: Text(myDayLabel),
+                      trailing: task.isInMyDay(today) && !pinnedToMyDay
                           ? const Icon(Icons.close, size: 18)
                           : null,
-                      onTap: task.isDueOn(today)
+                      onTap: pinnedToMyDay
                           ? null
                           : () => unawaited(actions.toggleMyDay(task)),
                     ),

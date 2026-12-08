@@ -63,8 +63,40 @@ void main() {
     List<String> members(SmartList l) =>
         titles(all.where((t) => inSmartList(l, t, today)));
 
-    test('My Day: added today or due today; resets daily', () {
-      expect(members(SmartList.myDay), ['due', 'dueDone', 'mine']);
+    test('My Day: added today, due today, or left over and still open', () {
+      expect(members(SmartList.myDay), ['due', 'dueDone', 'mine', 'mineY']);
+    });
+
+    test('left over from earlier days: overdue or carried over, if open', () {
+      final overdue = task('overdue', due: today.addDays(-1));
+      final overdueDone = task(
+        'overdueDone',
+        due: today.addDays(-1),
+        done: true,
+      );
+      final carriedDueToday = task(
+        'carriedDueToday',
+        myDay: today.addDays(-1),
+        due: today,
+      );
+      final carriedDone = task(
+        'carriedDone',
+        myDay: today.addDays(-3),
+        done: true,
+      );
+      expect(overdue.isLateForMyDay(today), isTrue);
+      expect(overdue.isInMyDay(today), isTrue);
+      expect(mineYesterday.isLateForMyDay(today), isTrue);
+      expect(overdueDone.isInMyDay(today), isFalse);
+      expect(carriedDone.isInMyDay(today), isFalse);
+      expect(carriedDueToday.isInMyDay(today), isTrue);
+      expect(
+        carriedDueToday.isLateForMyDay(today),
+        isFalse,
+        reason: 'due today',
+      );
+      expect(due.isLateForMyDay(today), isFalse);
+      expect(mine.isLateForMyDay(today), isFalse);
     });
     test('Important excludes completed', () {
       expect(members(SmartList.important), ['star']);
@@ -249,7 +281,6 @@ void main() {
     expect(
       {for (final (g, ts) in groups) g: titles(ts)},
       {
-        SuggestionGroup.overdue: ['overdue'],
         SuggestionGroup.dueSoon: ['soon'],
         SuggestionGroup.recentlyAdded: ['new'],
       },

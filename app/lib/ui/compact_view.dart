@@ -260,7 +260,15 @@ class _CompactTaskRow extends ConsumerWidget {
     final today = ref.watch(todayValueProvider);
     final actions = ref.read(taskActionsProvider);
     final due = task.dueDate;
-    final overdue = due != null && due.isBefore(today);
+    final added = task.myDayDate;
+    final late = task.isLateForMyDay(today);
+    // A due date, or for a task carried over from an earlier My Day, when it
+    // was added. Red when left over from an earlier day.
+    final label = due != null
+        ? formatDue(due, today)
+        : late && added != null
+        ? formatCarriedOver(added, today)
+        : null;
 
     return Material(
       type: MaterialType.transparency,
@@ -291,14 +299,14 @@ class _CompactTaskRow extends ConsumerWidget {
               ),
             ),
           ),
-          if (due != null)
+          if (label != null)
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: Text(
-                formatDue(due, today),
+                label,
                 style: TextStyle(
                   fontSize: 11,
-                  color: overdue ? scheme.error : scheme.onSurfaceVariant,
+                  color: late ? scheme.error : scheme.onSurfaceVariant,
                 ),
               ),
             ),

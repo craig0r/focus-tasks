@@ -166,14 +166,32 @@ final class Task extends SyncedRecord {
 
   bool get isCompleted => completedAt != null;
 
-  /// In My Day: added to it today, or due today (tasks due today join My Day
-  /// automatically and stay while the due date is today).
-  bool isInMyDay(LocalDate today) => isAddedToMyDay(today) || isDueOn(today);
+  /// In My Day: added to it today, due today, or left over from an earlier
+  /// day ([isLateForMyDay]). Tasks due today or overdue join automatically.
+  bool isInMyDay(LocalDate today) =>
+      isAddedToMyDay(today) || isDueOn(today) || isLateForMyDay(today);
 
   /// Explicitly added to today's My Day (`my_day_date`).
   bool isAddedToMyDay(LocalDate today) => myDayDate == today;
 
   bool isDueOn(LocalDate date) => dueDate == date;
+
+  /// Open and due before [today].
+  bool isOverdue(LocalDate today) {
+    final due = dueDate;
+    return !isCompleted && due != null && due.isBefore(today);
+  }
+
+  /// Open and added to the My Day of an earlier day.
+  bool isCarriedOver(LocalDate today) {
+    final added = myDayDate;
+    return !isCompleted && added != null && added.isBefore(today);
+  }
+
+  /// Left over from an earlier day: overdue, or carried over from an earlier
+  /// My Day (unless it is due today). Shown in red at the top of My Day.
+  bool isLateForMyDay(LocalDate today) =>
+      isOverdue(today) || (isCarriedOver(today) && !isDueOn(today));
 
   @override
   SyncTable get table => SyncTable.tasks;
