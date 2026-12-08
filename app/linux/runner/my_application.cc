@@ -9,6 +9,8 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // main() set GDK_GL for this process only; clear it once GTK has read it.
+  gboolean clear_gdk_gl;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -98,11 +100,13 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
+  MyApplication* self = MY_APPLICATION(application);
 
-  // Perform any actions required at application startup.
-
+  // GTK reads GDK_GL while starting up (in the parent startup).
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  // Don't pass it on to programs the app opens (browser, file manager).
+  if (self->clear_gdk_gl) g_unsetenv("GDK_GL");
 }
 
 // Implements GApplication::shutdown.
@@ -131,6 +135,10 @@ static void my_application_class_init(MyApplicationClass* klass) {
 }
 
 static void my_application_init(MyApplication* self) {}
+
+void my_application_set_clear_gdk_gl(MyApplication* self, gboolean clear) {
+  self->clear_gdk_gl = clear;
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems

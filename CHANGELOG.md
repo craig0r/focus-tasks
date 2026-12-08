@@ -8,7 +8,12 @@
 - **Wording:** secret-storage text names the platform's keyring instead of Windows Credential Manager. On source builds, an available update points to `install.sh --update` and the release page.
 - **Docs:** `docs/linux.md` covers install and update, plus per-desktop notes for KDE Plasma, GNOME and Hyprland: tray, keep-above rules, global shortcut, keyring and autostart.
 - **CI:** `.github/workflows/linux.yml` runs the install script on Ubuntu (then analyze, tests, desktop-file validation, a smoke start under Xvfb, and uninstall) and in an Arch container. `release.yml` now reads `.flutter-version` too.
-- **Not yet tried on a real Linux desktop:** the owner will check on CachyOS.
+- **Fixes from the first real runs (2026-12-08):**
+  - No crash without a Secret Service keyring; saving a token explains instead.
+  - Reminders start on Linux; the app no longer asks for notification launch details, which Linux doesn't support.
+  - The window froze on start under Umbriel (Noctalia's wlroots compositor): GTK's OpenGL path deadlocked with Flutter. The runner now sets `GDK_GL=disable` on Wayland; `FOCUS_TASKS_GTK_GL=1` opts out.
+  - `docs/linux.md` covers Umbriel, and the keyring notes name any Secret Service provider.
+- **Tried on the owner's CachyOS laptop (Umbriel + Noctalia):** runs with the Wayland fix; the full feature check is still to do.
 
 ## Milestone 9 — Windows packaging (2026-12-02)
 

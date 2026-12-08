@@ -39,6 +39,7 @@ Flutter 3.50+ ships Material as the `material_ui` package: import `package:mater
 - Don't trust Riverpod `state` for "what's running" inside a multi-step async action: it may not reflect a write made moments ago. Pomodoro start/stop/skip query the database (`runningSession(await repo.all())`).
 - Linux: `flutter_secure_storage_linux` aborts the whole app (uncaught C++ `LibsecretError`) when no Secret Service is running. `SecureSecretStore` checks D-Bus for `org.freedesktop.secrets` first; without it, reads return null and writes throw `SecretStoreUnavailable`.
 - Linux: `flutter_local_notifications` doesn't implement `getNotificationAppLaunchDetails` there; calling it threw and stopped reminders from starting. It's skipped on Linux.
+- Linux/Wayland: GTK's OpenGL presentation deadlocked with Flutter on Umbriel (wlroots): the UI thread waited in a resize for a new-size frame while the raster thread waited in EGL for a frame callback. `app/linux/runner/main.cc` sets `GDK_GL=disable` on Wayland (unless `GDK_GL` is set or `FOCUS_TASKS_GTK_GL=1`) and startup unsets it so child processes don't inherit it. CI (Xvfb/X11) can't catch this; test on the owner's laptop.
 - Tests read real platform getters (`Platform.isLinux`) unless overridden. Override providers such as `builtFromSourceProvider` so tests behave the same on Windows and Linux CI.
 - Widget tests with drift: create the in-memory database and do all database work inside the test's fake-async zone (no `tester.runAsync`). Await database futures by pumping (`settle()` in `test/widget_test.dart`), read with one-off `get()` queries (not `watch().first`), and pump about 1 s before and after `db.close()`.
 
@@ -299,6 +300,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
      - **Ids:** the app id / Wayland `app_id` / desktop-file name / icon name is `dev.focustasks.focus_tasks` (`APPLICATION_ID`), with `StartupWMClass=focus_tasks`. Window titles are `Focus Tasks` and, in compact mode, `Focus Tasks (compact)` on all platforms, so compositor rules can target the compact window.
      - **Compact mode on Linux keeps the title bar:** a Flutter-initiated move of a frameless window isn't reliable on Wayland. Always-on-top on Wayland is the compositor's call; `docs/linux.md` has KWin/GNOME/Hyprland recipes.
      - **Runner:** `app/linux/runner/my_application.cc` skips showing the window for `--background` and sets the window icon name.
+     - **Wayland rendering:** the runner starts GTK with `GDK_GL=disable` on Wayland (see gotchas). Verified on the owner's CachyOS laptop running **Umbriel** (Noctalia's wlroots compositor), where the window otherwise froze on start. `docs/linux.md` covers Umbriel alongside KDE/GNOME/Hyprland.
      - **Updates:** Linux builds report `builtFromSourceProvider`. An available update says to run `scripts/linux/install.sh --update`, and "Download" opens the release page instead of the Windows installer.
      - **CI:** `.github/workflows/linux.yml` runs `install.sh` end to end on Ubuntu (plus analyze/test, desktop-file validation, a 20 s smoke start under Xvfb, uninstall) and in an `archlinux` container (the pacman path, as a non-root user).
 11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
@@ -365,6 +367,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Milestone 9 (Windows packaging) — 2026-12-02. First release: tag `v0.9.0`.
 - [x] Released `FocusTasks-Setup-0.9.0.exe` installed on this PC by the owner; compact mode confirmed working — 2026-12-07
 - [x] Milestone 10 (Linux, build from source) — 2026-12-07
-- [ ] Try Linux on CachyOS (KDE Plasma): `scripts/linux/install.sh`, then check the tray icon, a reminder notification, compact mode (+ the KWin keep-above rule from `docs/linux.md`), Ctrl+Alt+T via the portal, start at sign-in, and sync with the Windows install.
+- [x] Linux build installs and runs on the owner's CachyOS laptop (Umbriel + Noctalia, not KDE) with the `GDK_GL=disable` workaround — 2026-12-08
+- [ ] On the CachyOS laptop (Umbriel): `scripts/linux/install.sh --update`, then check plain `focus-tasks` works without env vars, the tray icon (Noctalia), a reminder notification, compact mode (+ Mod+P / the Umbriel rule from `docs/linux.md`), Ctrl+Alt+T, start at sign-in, and sync with the Windows install.
 
 Update this checklist as items are completed.

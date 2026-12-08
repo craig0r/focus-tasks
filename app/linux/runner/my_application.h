@@ -18,4 +18,11 @@ G_DECLARE_FINAL_TYPE(MyApplication,
  */
 MyApplication* my_application_new();
 
+/**
+ * my_application_set_clear_gdk_gl:
+ *
+ * Asks startup to unset GDK_GL once GTK has read it (main() set it).
+ */
+void my_application_set_clear_gdk_gl(MyApplication* self, gboolean clear);
+
 #endif  // FLUTTER_MY_APPLICATION_H_

@@ -22,8 +22,8 @@ class SecretStoreUnavailable implements Exception {
 }
 
 const _noKeyringMessage =
-    'No desktop keyring is running, so the token cannot be saved. '
-    'Enable KWallet or install gnome-keyring, then try again.';
+    'No Secret Service keyring is running, so the token cannot be saved. '
+    'Start one (e.g. GNOME Keyring, KWallet or KeePassXC), then try again.';
 
 class SecureSecretStore implements SecretStore {
   static const _storage = FlutterSecureStorage();
