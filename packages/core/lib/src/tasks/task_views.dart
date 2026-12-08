@@ -6,6 +6,7 @@ enum SmartList { myDay, important, planned, all, completed }
 
 /// Whether [task] belongs in [list] on [today]. Deleted tasks never do.
 ///
+/// My Day holds tasks added to it today plus tasks due today.
 /// My Day and All include completed tasks (shown in a collapsible Completed
 /// section); Important and Planned show only open tasks; Completed only
 /// completed ones.
@@ -107,9 +108,10 @@ bool matchesSearch(Task task, Iterable<Step> steps, String query) {
   return terms.every(haystack.contains);
 }
 
-enum SuggestionGroup { overdue, dueToday, dueSoon, recentlyAdded }
+enum SuggestionGroup { overdue, dueSoon, recentlyAdded }
 
-/// My Day suggestions: open tasks not already in today's My Day. Each task
+/// My Day suggestions: open tasks not already in today's My Day (tasks due
+/// today are in it automatically, so they are never suggested). Each task
 /// appears once, in the first group that fits. "Due soon" is the next
 /// [soonDays] days; "recently added" is created within [recentWindow] of
 /// [now] with no due date.
@@ -126,7 +128,6 @@ List<(SuggestionGroup, List<Task>)> myDaySuggestions(
     final due = t.dueDate;
     final group = switch (due) {
       final d? when d.isBefore(today) => SuggestionGroup.overdue,
-      final d? when d == today => SuggestionGroup.dueToday,
       final d? when !d.isAfter(today.addDays(soonDays)) =>
         SuggestionGroup.dueSoon,
       null when now.difference(t.meta.createdAt) <= recentWindow =>

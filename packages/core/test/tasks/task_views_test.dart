@@ -63,8 +63,8 @@ void main() {
     List<String> members(SmartList l) =>
         titles(all.where((t) => inSmartList(l, t, today)));
 
-    test('My Day is by date and resets daily', () {
-      expect(members(SmartList.myDay), ['mine']);
+    test('My Day: added today or due today; resets daily', () {
+      expect(members(SmartList.myDay), ['due', 'dueDone', 'mine']);
     });
     test('Important excludes completed', () {
       expect(members(SmartList.important), ['star']);
@@ -230,7 +230,8 @@ void main() {
     );
   });
 
-  test('myDaySuggestions groups once each, skipping My Day and done', () {
+  test('myDaySuggestions groups once each, skipping My Day (incl. due '
+      'today) and done', () {
     final groups = myDaySuggestions(
       [
         task('overdue', due: today.addDays(-2)),
@@ -249,7 +250,6 @@ void main() {
       {for (final (g, ts) in groups) g: titles(ts)},
       {
         SuggestionGroup.overdue: ['overdue'],
-        SuggestionGroup.dueToday: ['today'],
         SuggestionGroup.dueSoon: ['soon'],
         SuggestionGroup.recentlyAdded: ['new'],
       },

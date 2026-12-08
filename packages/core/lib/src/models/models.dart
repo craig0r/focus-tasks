@@ -165,7 +165,15 @@ final class Task extends SyncedRecord {
   final String? source;
 
   bool get isCompleted => completedAt != null;
-  bool isInMyDay(LocalDate today) => myDayDate == today;
+
+  /// In My Day: added to it today, or due today (tasks due today join My Day
+  /// automatically and stay while the due date is today).
+  bool isInMyDay(LocalDate today) => isAddedToMyDay(today) || isDueOn(today);
+
+  /// Explicitly added to today's My Day (`my_day_date`).
+  bool isAddedToMyDay(LocalDate today) => myDayDate == today;
+
+  bool isDueOn(LocalDate date) => dueDate == date;
 
   @override
   SyncTable get table => SyncTable.tasks;

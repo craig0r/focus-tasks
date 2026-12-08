@@ -262,8 +262,13 @@ Future<void> showTaskMenu(
     items: [
       PopupMenuItem(
         value: 'myday',
+        enabled: !task.isDueOn(today),
         child: Text(
-          task.isInMyDay(today) ? 'Remove from My Day' : 'Add to My Day',
+          task.isDueOn(today)
+              ? 'In My Day (due today)'
+              : task.isInMyDay(today)
+              ? 'Remove from My Day'
+              : 'Add to My Day',
         ),
       ),
       PopupMenuItem(

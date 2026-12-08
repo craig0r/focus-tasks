@@ -81,6 +81,17 @@ void main() {
       expect(task.isInMyDay(LocalDate(2026, 12, 1)), isFalse);
     });
 
+    test('a task due today is in My Day without being added', () {
+      final today = LocalDate(2026, 12, 8);
+      final task = (records[2] as Task).copyWith(
+        myDayDate: null,
+        dueDate: today,
+      );
+      expect(task.isInMyDay(today), isTrue);
+      expect(task.isAddedToMyDay(today), isFalse);
+      expect(task.isInMyDay(today.addDays(1)), isFalse, reason: 'next day');
+    });
+
     test('pomodoro planned end is timestamp-based', () {
       final p = records[6] as PomodoroSession;
       expect(p.plannedEnd, DateTime.utc(2026, 11, 30, 9, 5));

@@ -194,7 +194,7 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 - Lists and list groups; emoji + theme colour per list
 - Tasks: title, notes, steps, important star, due date, reminder, recurrence
 - Smart lists: **My Day**, Important, Planned (grouped: overdue / today / tomorrow / this week / later), All, Completed
-- My Day: resets daily (tasks remain in their lists); **Suggestions** pane offers overdue, due today, due soon, recently added
+- My Day: resets daily (tasks remain in their lists); tasks **due today join it automatically** (owner's request, 2026-12-08; To Do only suggests them); **Suggestions** pane offers overdue, due soon, recently added
 - Sorting per list (manual, due, importance, alpha, created); show/hide completed
 - Global search (title, notes, steps)
 - Drag-and-drop reorder; drag task onto a list to move it
@@ -207,6 +207,7 @@ Parse task input as the user types; extract date/time/recurrence/importance; str
 **Decisions made while implementing (Milestone 3):**
 - **App layering:** `app/lib/data/` holds drift (`db/`) and repositories that return `core` models. `app/lib/providers/` holds Riverpod providers plus `TaskActions`, the user-level operations that return `UndoAction`s. `app/lib/ui/` holds widgets only.
 - **Smart-list membership:** My Day and All include completed tasks, in a collapsible Completed section. Important and Planned show only open tasks.
+- **My Day = added today or due today** (`Task.isInMyDay` = `isAddedToMyDay` || `isDueOn(today)`, changed 2026-12-08). A task due today can't be removed from My Day (change its due date instead): the toggle, Ctrl+D and the menu leave it alone and show "In My Day (due today)". "Due today" is no longer a suggestion group.
 - **Quick-add destinations:** from a smart list, a new task goes to the default list (the synced setting `default_list_id`, first-run "Tasks"). My Day sets `my_day_date`, Important sets the star, Planned sets due today unless the parser found a date.
 - **Ordering:** new tasks go to the top of their list (`sort_order` below the minimum). Manual reorder uses fractional ordering and renumbers the list when the gap runs out. Drag-to-reorder is offered only in user lists with Custom order.
 - **View options:** sort mode and show-completed for smart lists are synced settings (`sort_mode.<smartList>`, `show_completed.<smartList>`). User lists store them on the list row.

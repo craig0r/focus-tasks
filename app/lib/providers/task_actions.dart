@@ -81,8 +81,11 @@ class TaskActions {
       .read(tasksRepoProvider)
       .save(task.copyWith(important: !task.important));
 
+  /// Adds to or removes from today's My Day. A task due today stays in My
+  /// Day while it's due today, so the toggle leaves it alone.
   Future<void> toggleMyDay(Task task) {
     final today = _ref.read(todayValueProvider);
+    if (task.isDueOn(today)) return Future.value();
     return _ref
         .read(tasksRepoProvider)
         .save(task.copyWith(myDayDate: task.isInMyDay(today) ? null : today));

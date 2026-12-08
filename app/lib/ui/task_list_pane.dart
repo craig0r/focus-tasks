@@ -240,7 +240,6 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
 
 const Map<SuggestionGroup, String> _suggestionTitles = {
   SuggestionGroup.overdue: 'Overdue',
-  SuggestionGroup.dueToday: 'Due today',
   SuggestionGroup.dueSoon: 'Due soon',
   SuggestionGroup.recentlyAdded: 'Recently added',
 };

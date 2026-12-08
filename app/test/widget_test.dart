@@ -190,6 +190,27 @@ void main() {
     );
   });
 
+  testWidgets('tasks due today show in My Day without being added', (
+    tester,
+  ) async {
+    await boot(tester);
+    await tester.tap(find.byKey(const ValueKey('smart-planned')));
+    await tester.pumpAndSettle();
+    for (final text in ['Pay rent today', 'Water plants tomorrow']) {
+      await typeQuickAdd(tester, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('smart-myDay')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay rent'), findsOneWidget);
+    expect(find.text('Water plants'), findsNothing);
+    final rent = (await allTasks(tester))
+        .singleWhere((t) => t.title == 'Pay rent');
+    expect(rent.myDayDate, isNull, reason: 'in My Day because it is due');
+  });
+
   testWidgets('Backspace right after a match keeps it as text', (tester) async {
     await boot(tester);
     await typeQuickAdd(tester, 'Read Friday');

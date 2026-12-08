@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **My Day includes tasks due today** automatically, without adding them by hand. They stay while they're due today. To take one out, change its due date. The detail pane and menu show "In My Day (due today)", and "Due today" is gone from Suggestions.
+
 ## Milestone 10 — Linux, built from source (2026-12-07)
 
 - **`scripts/linux/install.sh`:** installs build dependencies (Arch/CachyOS, Debian/Ubuntu, Fedora, openSUSE), uses the Flutter version in `.flutter-version` or clones it once, builds a release, and installs it per-user with a `focus-tasks` launcher, an app-menu entry (with a Compact mode action) and an icon. `--update` pulls and rebuilds; `--uninstall` removes the app and its autostart entry and keeps your data. No binary packages.

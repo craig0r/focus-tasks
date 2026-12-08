@@ -210,14 +210,18 @@ class _TaskDetail extends ConsumerWidget {
                         color: task.isInMyDay(today) ? scheme.primary : null,
                       ),
                       title: Text(
-                        task.isInMyDay(today)
+                        task.isDueOn(today)
+                            ? 'In My Day (due today)'
+                            : task.isInMyDay(today)
                             ? 'Added to My Day'
                             : 'Add to My Day',
                       ),
-                      trailing: task.isInMyDay(today)
+                      trailing: task.isInMyDay(today) && !task.isDueOn(today)
                           ? const Icon(Icons.close, size: 18)
                           : null,
-                      onTap: () => unawaited(actions.toggleMyDay(task)),
+                      onTap: task.isDueOn(today)
+                          ? null
+                          : () => unawaited(actions.toggleMyDay(task)),
                     ),
                   ),
                   const SizedBox(height: 12),
