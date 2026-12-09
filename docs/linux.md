@@ -4,12 +4,11 @@ Linux builds are made from source with `scripts/linux/install.sh`. The script wo
 
 ## Install
 
-The repo is private, so clone it with your GitHub login (the GitHub CLI is easiest):
+Clone the repo and run the install script:
 
 ```bash
-sudo pacman -S --needed github-cli git      # Arch/CachyOS; use apt/dnf elsewhere
-gh auth login                               # choose "Login with a web browser"
-gh repo clone craig0r/focus-tasks ~/src/focus-tasks
+sudo pacman -S --needed git                 # Arch/CachyOS; use apt/dnf elsewhere
+git clone https://github.com/craig0r/focus-tasks.git ~/src/focus-tasks
 cd ~/src/focus-tasks
 scripts/linux/install.sh
 ```

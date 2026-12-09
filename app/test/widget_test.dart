@@ -626,7 +626,19 @@ void main() {
           .widget<TextField>(find.byKey(const Key('sync-url')))
           .controller!
           .text,
-      defaultSyncUrl,
+      isEmpty,
+      reason: 'no built-in server',
+    );
+    expect(
+      tester
+          .widget<ButtonStyleButton>(find.byKey(const Key('sync-test')))
+          .enabled,
+      isFalse,
+      reason: 'needs a URL first',
+    );
+    await tester.enterText(
+      find.byKey(const Key('sync-url')),
+      'https://tasks.example.com',
     );
     await tester.enterText(find.byKey(const Key('sync-token')), syncToken);
     await tester.tap(find.byKey(const Key('sync-test')));

@@ -137,9 +137,9 @@ Offline-first. The app is fully usable with no server configured; sync is opt-in
 **Server storage (changed in Milestone 7):** SQLite via the `sqlite3` package, in **one generic `records` table** (`table_name`, `id`, `updated_at`, `deleted`, `server_seq`, `row_json`), not per-table shapes. The server never queries individual fields, so this needs no server migration when the client schema grows. Every incoming row is validated and normalised through `core`'s `recordFromJson` (client-only fields like `dirty` are dropped). Backups: `VACUUM INTO` at start-up and every 24 h, newest 14 kept (`BACKUP_DIR`, default `/data/backups`). Code: `server/lib/sync_store.dart`.
 
 **Decisions made while implementing (Milestone 7):**
-- **Deployment:** your-server (Ubuntu 24.04), Docker, `https://tasks.example.com` behind the existing TLS proxy, published on `127.0.0.1:8087`. See `docs/deploy.md` and `deploy/docker-compose.yml`. The image is `debian:stable-slim` with the AOT binary and the bundled `libsqlite3`; `server --health` is the container healthcheck.
+- **Deployment:** the owner's Linux server (Ubuntu 24.04), Docker, behind the existing TLS proxy, published on `127.0.0.1:8087`. See `docs/deploy.md` and `deploy/docker-compose.yml`. The image is `debian:stable-slim` with the AOT binary and the bundled `libsqlite3`; `server --health` is the container healthcheck.
 - **Push results:** re-pushing the exact stored version is accepted idempotently (a retry after a network failure is harmless). Per-row rejections are `stale`, `invalid` and `clock_drift` (HLC more than 1 min ahead of the server clock).
-- **Client config (device-local):** `sync.enabled` (default off = local-only), `sync.url` (default `https://tasks.example.com`, editable), `sync.cursor`, `sync.last_success`, `sync.synced_url`. The token lives in the OS secret store (`focus_tasks.sync_token`, Windows Credential Manager), never in the database. Switching to a different server marks every row dirty and resets the cursor.
+- **Client config (device-local):** `sync.enabled` (default off = local-only), `sync.url` (no default: the owner enters their server's URL; the field hints `https://tasks.example.com`), `sync.cursor`, `sync.last_success`, `sync.synced_url`. The token lives in the OS secret store (`focus_tasks.sync_token`, Windows Credential Manager), never in the database. Switching to a different server marks every row dirty and resets the cursor.
 - **Marking clean:** a pushed row is marked clean only if its `updated_at` is unchanged since the push. `stale`/`invalid` rejections are marked clean (the winner arrives with the pull). `clock_drift` stays dirty and surfaces as "this PC's clock is ahead".
 - **Applying remote rows:** the same LWW rule as the server, even over an unpushed local edit. Each remote HLC is observed so later local edits sort after it.
 - **First sync of a second install:** if the server already has data, this device's untouched auto-created "Tasks" list and its `default_list_id` setting are dropped before syncing, so the server's default list is adopted instead of creating a duplicate. "Untouched" means never synced, no tasks, default name and look. A used default list is kept.
@@ -326,7 +326,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - No business logic in widgets. Widgets call providers; providers call repositories; repositories wrap drift.
 - All dates through one `Clock` abstraction in `core` so tests can freeze "now" and time zone. `Clock.location` is the user's zone (default America/Toronto via the `timezone` package; the app will pass the user's setting). Use `clock.today()` for local dates and `clock.atLocal(date, h, m)` for reminder instants, never `DateTime.now()`.
 - Commit small, one concern per commit, imperative messages.
-- **Repo and CI:** private GitHub repo `craig0r/focus-tasks` (`main`). CI is three workflows. `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. `.github/workflows/release.yml` runs on `v*` tags (tests, release build, installer, GitHub Release). `.github/workflows/linux.yml` builds and tests the Linux app with `scripts/linux/install.sh` on pushes touching the app. Ordinary pushes don't build the app, so run `scripts/check.ps1` locally before pushing.
+- **Repo and CI:** public GitHub repo `craig0r/focus-tasks` (`main`, public since 2026-12-09; the history was rewritten before publishing to drop the owner's work email, employer details and homelab names, so never add those back). CI is three workflows. `.github/workflows/server-image.yml`: on pushes touching `server/`, `packages/core/` or the workflow, it runs the core and server tests, then builds and pushes `ghcr.io/craig0r/focus-tasks-sync:latest` (and `:sha-<short>`) as a private package. `.github/workflows/release.yml` runs on `v*` tags (tests, release build, installer, GitHub Release). `.github/workflows/linux.yml` builds and tests the Linux app with `scripts/linux/install.sh` on pushes touching the app. Ordinary pushes don't build the app, so run `scripts/check.ps1` locally before pushing.
 - When a decision in this file changes, update this file in the same commit.
 
 ## 10. Dev environment (Windows)
@@ -343,7 +343,7 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - Git.
 
 **Machine quirks**
-- The machine runs endpoint security software, which scans each new file. It made extracting the SDK zip with Explorer hang, and it will slow `flutter pub get` and Windows builds too. Folder exclusions are requested/expected for `C:\dev\flutter`, `%LOCALAPPDATA%\Pub\Cache` and `C:\dev\focus-tasks` (at least `build\` and `.dart_tool\`). Never exclude processes such as `dart.exe` or `flutter.bat`. If builds are unusually slow, suspect the security software before suspecting the code.
+- Endpoint security software on this machine scans each new file. It made extracting the SDK zip with Explorer hang, and it will slow `flutter pub get` and Windows builds too. Folder exclusions are requested/expected for `C:\dev\flutter`, `%LOCALAPPDATA%\Pub\Cache` and `C:\dev\focus-tasks` (at least `build\` and `.dart_tool\`). Never exclude processes such as `dart.exe` or `flutter.bat`. If builds are unusually slow, suspect the endpoint security software before suspecting the code.
 - Shell is **PowerShell**. `where` there is an alias for `Where-Object`; use `where.exe` or `Get-Command` to locate executables. Use PowerShell syntax in any commands you suggest.
 - After any PATH change, every terminal app (Windows Terminal, VS Code) must be fully closed and reopened; new tabs inherit the old PATH.
 - Keep all project and SDK paths free of spaces and outside OneDrive-synced folders.
@@ -363,7 +363,6 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [x] Feature set, stack and architecture agreed (this file)
 - [x] Flutter SDK extracted to `C:\dev\flutter` and added to PATH
 - [x] `flutter doctor` clean for Windows (Flutter 3.50.1 / Dart 3.14, VS 2022 C++ workload, Developer Mode) — 2026-11-30
-- [ ] endpoint security software folder exclusions in place (first Windows debug build took ~55 s, which is acceptable)
 - [x] Milestone 1 (Scaffold) — 2026-11-30
 - [x] Milestone 2 (NL parser) — 2026-11-30
 - [x] Milestone 3 (Local app, Windows) — 2026-12-01
@@ -373,8 +372,8 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
 - [ ] Manually try compact mode: Ctrl+Alt+T in and out, drag the grip near a corner (it should snap), change monitors, pin/opacity. The automated check covered `--compact` placement only.
 - [x] Milestone 6 (Pomodoro) — 2026-12-01
 - [ ] Manually check Pomodoro on the desktop: the tray icon changes colour and its tooltip counts down, the taskbar shows progress, a 1-minute focus session (set Focus to 1 in Pomodoro settings) ends with a toast whose button starts the break, the tray menu works, and closing the window keeps it in the tray.
-- [x] Milestone 7 (Sync server + client sync) — 2026-12-02. Host your-server (Ubuntu 24.04), https://tasks.example.com.
-- [ ] Deploy the sync server on your-server with `deploy/docker-install.sh` (then `--check`), per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, write the compose file and `.env` into `/opt/focus-tasks` (owned by the user, see the doc), `docker compose pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
+- [x] Milestone 7 (Sync server + client sync) — 2026-12-02.
+- [ ] Deploy the sync server on the owner's server with `deploy/docker-install.sh` (then `--check`), per `docs/deploy.md`: `docker login ghcr.io` with a `read:packages` token, write the compose file and `.env` into `/opt/focus-tasks` (owned by the user, see the doc), `docker compose pull` + `up -d`, point the reverse proxy at `127.0.0.1:8087`, then turn on sync in each install (Settings → Sync…). Not yet tested: two real installs syncing.
 - [x] Milestone 8 (Microsoft To Do import) — skipped by the owner, 2026-12-02. Tasks will be re-entered by hand.
 - [x] Milestone 9 (Windows packaging) — 2026-12-02. First release: tag `v0.9.0`.
 - [x] Released `FocusTasks-Setup-0.9.0.exe` installed on this PC by the owner; compact mode confirmed working — 2026-12-07

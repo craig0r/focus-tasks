@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Focus Tasks sync server: install, update and check on Ubuntu (your-server).
+# Focus Tasks sync server: install, update and check on Ubuntu.
 #
 #   ./docker-install.sh            install or update, then run the checks
 #   ./docker-install.sh --check    only run the checks
@@ -12,7 +12,7 @@
 #   IMAGE        (default ghcr.io/craig0r/focus-tasks-sync:latest)
 #   BIND         (default 127.0.0.1; use the LAN IP if the proxy is elsewhere)
 #   PORT         (default 8087)
-#   PUBLIC_URL   (default https://tasks.example.com; empty to skip)
+#   PUBLIC_URL   (e.g. https://tasks.example.com; unset or empty to skip)
 #   GHCR_USER    (default craig0r)
 set -euo pipefail
 
@@ -20,7 +20,7 @@ INSTALL_DIR="${INSTALL_DIR:-/opt/focus-tasks}"
 IMAGE="${IMAGE:-ghcr.io/craig0r/focus-tasks-sync:latest}"
 BIND="${BIND:-127.0.0.1}"
 PORT="${PORT:-8087}"
-PUBLIC_URL="${PUBLIC_URL-https://tasks.example.com}"
+PUBLIC_URL="${PUBLIC_URL-}"
 GHCR_USER="${GHCR_USER:-craig0r}"
 CONTAINER=focus-tasks-sync
 
@@ -80,7 +80,7 @@ ghcr_login() {
     return
   fi
   info "Paste a CLASSIC GitHub token with only the read:packages scope."
-  info "Create one at: https://github.com/settings/tokens/new?scopes=read:packages&description=your-server%20ghcr%20pull"
+  info "Create one at: https://github.com/settings/tokens/new?scopes=read:packages&description=focus-tasks%20ghcr%20pull"
   local token
   read -r -s -p "  Token (input hidden): " token
   echo

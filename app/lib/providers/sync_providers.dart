@@ -11,7 +11,11 @@ import 'package:focus_tasks/services/sync_api.dart';
 import 'package:focus_tasks/services/sync_engine.dart';
 
 /// Default server (the owner's homelab). Editable per install.
-const defaultSyncUrl = 'https://tasks.example.com';
+/// No built-in server: the owner enters their own sync server's address.
+const defaultSyncUrl = '';
+
+/// Example shown in the empty URL field.
+const exampleSyncUrl = 'https://tasks.example.com';
 
 /// Device-local sync configuration (never synced: each install chooses
 /// local-only or server sync, and its server). The token lives in the OS

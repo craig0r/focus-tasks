@@ -1,7 +1,7 @@
 # Windows release: push a tag matching the app version, e.g.
 #   git tag v0.9.0 && git push origin v0.9.0
 # Runs the app tests, builds the release app and the Inno Setup installer,
-# and publishes a GitHub Release (on this private repo) with the installer.
+# and publishes a GitHub Release (on this repo) with the installer.
 name: Windows release
 
 on:

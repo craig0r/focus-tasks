@@ -75,6 +75,8 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
   late final SyncStatus _initial = ref.read(syncProvider);
   late bool _enabled = _initial.enabled;
   late final _url = TextEditingController(text: _initial.url);
+
+  bool get _hasUrl => _url.text.trim().isNotEmpty;
   final _token = TextEditingController();
   bool _showToken = false;
   bool _busy = false;
@@ -137,7 +139,8 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
   Widget build(BuildContext context) {
     final status = ref.watch(syncProvider);
     final scheme = Theme.of(context).colorScheme;
-    final insecure = !_url.text.trim().toLowerCase().startsWith('https://');
+    final insecure =
+        _hasUrl && !_url.text.trim().toLowerCase().startsWith('https://');
 
     return AlertDialog(
       title: const Text('Sync'),
@@ -167,7 +170,7 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: 'Server URL',
-                hintText: defaultSyncUrl,
+                hintText: exampleSyncUrl,
                 helperText: insecure && _enabled
                     ? 'Not HTTPS: the token would be sent unencrypted'
                     : null,
@@ -202,7 +205,7 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
               children: [
                 OutlinedButton.icon(
                   key: const Key('sync-test'),
-                  onPressed: _enabled && !_busy
+                  onPressed: _enabled && !_busy && _hasUrl
                       ? () => unawaited(_test())
                       : null,
                   icon: const Icon(Icons.wifi_tethering, size: 18),
@@ -261,7 +264,9 @@ class _SyncDialogState extends ConsumerState<_SyncDialog> {
         ),
         FilledButton(
           key: const Key('sync-save'),
-          onPressed: _busy ? null : () => unawaited(_save()),
+          onPressed: _busy || (_enabled && !_hasUrl)
+              ? null
+              : () => unawaited(_save()),
           child: const Text('Save'),
         ),
       ],

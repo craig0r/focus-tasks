@@ -1,8 +1,8 @@
-# Focus Tasks sync server on your-server (Ubuntu 24.04), served at
-# https://tasks.example.com through the existing reverse proxy.
+# Focus Tasks sync server, served at your public HTTPS URL (e.g.
+# https://tasks.example.com) through an existing reverse proxy.
 # See docs/deploy.md.
 #
-# On your-server, docs/deploy.md writes a pull-only copy of this file to
+# On the server, docs/deploy.md writes a pull-only copy of this file to
 # /opt/focus-tasks. This version also builds from a source checkout
 # (from the repo root):
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
@@ -23,7 +23,7 @@ services:
     ports:
       # Loopback only: the reverse proxy on this host terminates TLS and
       # forwards here. If the proxy runs on another machine, change to
-      # "<your-server LAN IP>:8087:8080" and firewall it to the proxy.
+      # "<server LAN IP>:8087:8080" and firewall it to the proxy.
       - "127.0.0.1:8087:8080"
 
 volumes:

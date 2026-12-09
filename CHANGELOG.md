@@ -50,9 +50,9 @@
   - SQLite store with one generic `records` table, per-row last-write-wins by HLC (tombstones win ties), a global `server_seq`, and paged pulls.
   - Idempotent re-push. Per-row rejections are `stale`, `invalid` and `clock_drift`. Rows are validated and normalised through `core`.
   - Bearer-token auth (`/health` public), backups at start-up and every 24 h (newest 14 kept), and a `--health` self-check.
-- **Deployment:** a Dockerfile (`debian:stable-slim`), `deploy/docker-compose.yml`, and `docs/deploy.md` for your-server at https://tasks.example.com. The compiled server binary was smoke-tested end to end; the Docker image itself was not built (no Docker on the dev PC).
+- **Deployment:** a Dockerfile (`debian:stable-slim`), `deploy/docker-compose.yml`, and `docs/deploy.md` for a self-hosted server. The compiled server binary was smoke-tested end to end; the Docker image itself was not built (no Docker on the dev PC).
 - **Client:**
-  - Opt-in sync, off by default (local-only). Settings → Sync… has an on/off switch, the server URL (default https://tasks.example.com), the token (stored in Windows Credential Manager), Test connection, Sync now, Re-upload everything, and a status line. A sidebar cloud icon shows the state.
+  - Opt-in sync, off by default (local-only). Settings → Sync… has an on/off switch, the server URL, the token (stored in Windows Credential Manager), Test connection, Sync now, Re-upload everything, and a status line. A sidebar cloud icon shows the state.
   - It syncs on start, after local changes (2 s debounce), on window focus and every 5 min.
   - A second install adopts the first one's "Tasks" list instead of creating a duplicate.
 - **Tests:** core 281, server 14, app 80. These include 15 two-install convergence tests against the real server in-process (offline edits, conflicting edits either order, delete vs edit, recurring completion, batching, edits during a push, HLC catch-up, clock drift, re-upload after server loss), 11 controller tests and a Sync dialog widget test.

@@ -1,6 +1,6 @@
 # Deploying the sync server
 
-Target: **your-server** (Ubuntu 24.04), public URL **https://tasks.example.com**, behind the existing TLS reverse proxy. The server itself speaks plain HTTP on port 8080 inside the container, published on `127.0.0.1:8087`.
+Target: a Linux server with Docker (written for Ubuntu 24.04), reachable at a public HTTPS URL such as **https://tasks.example.com** through a TLS reverse proxy you already run. The server itself speaks plain HTTP on port 8080 inside the container, published on `127.0.0.1:8087`.
 
 Sync is optional: the app works fully offline. Each install turns sync on under **Settings → Sync…** and enters the server URL and token.
 
@@ -8,21 +8,13 @@ Sync is optional: the app works fully offline. Each install turns sync on under 
 
 `deploy/docker-install.sh` does steps 1–3 below and then tests the result. Re-running it later updates the server to the newest image and keeps your sync token.
 
-**1. Get the script onto your-server.** The repo is private, so use one of these:
-
-From the Windows PC (PowerShell):
-
-```powershell
-scp C:\dev\focus-tasks\deploy\docker-install.sh craig@your-server:~/
-```
-
-Or on your-server with the GitHub CLI, logged in as your normal user (`gh auth login`; not with `sudo`):
+**1. Get the script onto the server:**
 
 ```bash
-gh api -H "Accept: application/vnd.github.raw" repos/craig0r/focus-tasks/contents/deploy/docker-install.sh > ~/docker-install.sh
+curl -fsSL -o ~/docker-install.sh https://raw.githubusercontent.com/craig0r/focus-tasks/main/deploy/docker-install.sh
 ```
 
-**2. Run it on your-server** as your normal user, not root. It uses `sudo` itself where needed:
+**2. Run it on the server** as your normal user, not root. It uses `sudo` itself where needed:
 
 ```bash
 chmod +x ~/docker-install.sh
@@ -71,14 +63,14 @@ curl -s https://tasks.example.com/health          # from any machine, once the p
 
 1. In Focus Tasks open **Settings → Sync…**, turn sync on, paste the token, and press **Test connection**. It should say "Connected. The server accepted the token."
 2. **Save.** The sidebar cloud icon turns to a tick and the dialog says "Synced just now".
-3. On your-server, run the token `curl` above again: it now returns your tasks as `changes`.
+3. On the server, run the token `curl` above again: it now returns your tasks as `changes`.
 4. A second install with the same URL and token receives them.
 
 **Restarts:** run `sudo reboot` (or `docker compose restart`), then `--check` again. The container should be back without you doing anything, and the data should still be there.
 
 ## Manual install (what the script does)
 
-## 1. Prerequisites on your-server
+## 1. Prerequisites on the server
 
 ```bash
 sudo apt update
@@ -88,13 +80,13 @@ sudo usermod -aG docker "$USER"   # then log out and back in
 
 ## 2. Get the image
 
-GitHub Actions builds the server image from `main` and publishes it as a **private** package: `ghcr.io/craig0r/focus-tasks-sync:latest`. your-server needs to log in to GitHub's registry once:
+GitHub Actions builds the server image from `main` and publishes it as a **private** package: `ghcr.io/craig0r/focus-tasks-sync:latest`. The server needs to log in to GitHub's registry once:
 
-1. Create a **classic** personal access token with only the `read:packages` scope. This link opens the form with that scope already ticked: <https://github.com/settings/tokens/new?scopes=read:packages&description=your-server%20ghcr%20pull>
+1. Create a **classic** personal access token with only the `read:packages` scope. This link opens the form with that scope already ticked: <https://github.com/settings/tokens/new?scopes=read:packages&description=the server%20ghcr%20pull>
    - It must be a *classic* token. **Fine-grained tokens** (the page with an "Add permissions" button) don't support GitHub's container registry, so they have no packages permission.
    - Manual route: **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic)**, then under the scope checkboxes tick **`read:packages`** (inside the `write:packages` group) and nothing else.
    - Choose an expiry (or "No expiration"), click **Generate token**, and copy it straight away: GitHub shows it only once.
-2. On your-server, run the following and paste the token as the password when asked:
+2. On the server, run the following and paste the token as the password when asked:
 
 ```bash
 docker login ghcr.io -u craig0r
@@ -104,7 +96,7 @@ Docker stores the login in `~/.docker/config.json`. It warns that the credential
 
 ## 3. Configure and start
 
-your-server needs only a folder with two files, `docker-compose.yml` and `.env`. No source checkout and no `gh` are required. These steps use `/opt/focus-tasks`.
+The server needs only a folder with two files, `docker-compose.yml` and `.env`. No source checkout and no `gh` are required. These steps use `/opt/focus-tasks`.
 
 `/opt` belongs to root, so create the folder **owned by your user**. Otherwise every later command needs `sudo`, and `sudo cmd > file` still fails, because the redirect runs as you:
 
@@ -176,7 +168,7 @@ server {
 }
 ```
 
-If the proxy runs on a different machine, change the port mapping in `/opt/focus-tasks/docker-compose.yml` to `"<your-server LAN IP>:8087:8080"` and run `docker compose up -d` again. Then allow only the proxy through the firewall, for example `sudo ufw allow from <proxy-ip> to any port 8087 proto tcp`.
+If the proxy runs on a different machine, change the port mapping in `/opt/focus-tasks/docker-compose.yml` to `"<server LAN IP>:8087:8080"` and run `docker compose up -d` again. Then allow only the proxy through the firewall, for example `sudo ufw allow from <proxy-ip> to any port 8087 proto tcp`.
 
 Check from outside:
 
@@ -190,7 +182,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://tasks.example.com/sync   # 401 
 In each Focus Tasks install, open **Settings → Sync…** and fill in:
 
 - **Sync with a server:** on.
-- **Server URL:** `https://tasks.example.com` (the default).
+- **Server URL:** your public URL, e.g. `https://tasks.example.com`.
 - **Token:** the `SYNC_TOKEN` value from `/opt/focus-tasks/.env` (`cat /opt/focus-tasks/.env`). It is stored in Windows Credential Manager, not in the app database.
 
 Press **Test connection**, then **Save**. The status line shows the last sync. The first sync uploads everything on that PC; a second install then downloads it.
@@ -207,7 +199,7 @@ Restore: stop the container, replace `/data/focus-tasks.db` in the volume with a
 
 ## Updating
 
-Every push to `main` that touches the server publishes a new `latest` image (Actions tab → "Server image"). On your-server:
+Every push to `main` that touches the server publishes a new `latest` image (Actions tab → "Server image"). On the server:
 
 ```bash
 cd /opt/focus-tasks
