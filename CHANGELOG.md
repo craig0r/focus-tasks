@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-08)
 
 - **Left-over tasks stay in My Day.** Open tasks that are overdue, or were added to an earlier day's My Day, appear in a red **Overdue** section at the top of My Day instead of disappearing. A task carried over without a due date shows a red "From yesterday" (or the date). Overdue tasks stay until you complete or reschedule them; "Overdue" is gone from Suggestions.
 - **In-app updates (Windows).** With your GitHub token saved in About & updates, the update banner offers **Install**. It downloads the new installer, checks it against GitHub's SHA-256, installs it silently, and restarts the app. Without a token it still opens the download in your browser.
