@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.11.0 (2026-12-09)
+## 0.11.1 (2026-12-09)
 
+- **No built-in sync server.** The Sync dialog's server URL starts empty (with an example); enter your own server's address. Installs that already sync keep their saved URL.
 - **Dismiss on the undo banner.** The "Completed …" banner still stays until you act on it, and now has a **Dismiss** button next to **Undo**.
 - **Updates without a token.** The repository is public, so the app checks GitHub once a day and **Install** works without a saved token. A token is now optional (it only raises GitHub's rate limit).
-- **Android (early).** The app runs on Android phones and foldables, built from this repo: lists slide out as a drawer on narrow screens, task details open full screen (Back closes them), and an unfolded screen shows tasks and details side by side. Long-press a task for its menu. Reminders are scheduled with Android so they arrive while the app is closed, and Complete/Snooze work from the notification without opening it. The release includes `FocusTasks-0.11.0.apk` to sideload. Still to come: the Pomodoro countdown notification and a home-screen quick add.
+- **Android (early).** The app runs on Android phones and foldables, built from this repo: lists slide out as a drawer on narrow screens, task details open full screen (Back closes them), and an unfolded screen shows tasks and details side by side. Long-press a task for its menu. Reminders are scheduled with Android so they arrive while the app is closed, and Complete/Snooze work from the notification without opening it. The release includes `FocusTasks-0.11.1.apk` to sideload. Still to come: the Pomodoro countdown notification and a home-screen quick add.
 
 ## 0.10.0 (2026-12-08)
 
