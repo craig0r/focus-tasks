@@ -6,6 +6,7 @@ import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
+import 'package:focus_tasks/services/mobile_services.dart';
 import 'package:focus_tasks/ui/about_dialog.dart';
 import 'package:focus_tasks/ui/dialogs.dart';
 import 'package:focus_tasks/ui/list_style.dart';
@@ -23,9 +24,13 @@ const Map<SmartList, IconData> _smartIcons = {
 };
 
 class Sidebar extends ConsumerStatefulWidget {
-  const new({required this.searchFocus, super.key});
+  const new({required this.searchFocus, this.inDrawer = false, super.key});
 
   final FocusNode searchFocus;
+
+  /// Shown in the slide-out drawer (narrow layouts): fill its width and
+  /// close it once a list is picked.
+  final bool inDrawer;
 
   @override
   ConsumerState<Sidebar> createState() => _SidebarState();
@@ -43,6 +48,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
   void _select(Selection s) {
     _search.clear();
     ref.read(selectionProvider.notifier).select(s);
+    _closeDrawer();
+  }
+
+  void _closeDrawer() {
+    if (widget.inDrawer) Scaffold.maybeOf(context)?.closeDrawer();
   }
 
   Future<void> _newList({String? groupId}) async {
@@ -93,7 +103,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
     return Material(
       color: scheme.surfaceContainerLow,
       child: SizedBox(
-        width: 280,
+        width: widget.inDrawer ? null : 280,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -105,6 +115,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 focusNode: widget.searchFocus,
                 onChanged: (q) =>
                     ref.read(selectionProvider.notifier).search(q),
+                // In the drawer, Enter shows the results.
+                onSubmitted: (_) => _closeDrawer(),
                 decoration: InputDecoration(
                   hintText: 'Search',
                   prefixIcon: const Icon(Icons.search),
@@ -202,14 +214,15 @@ class _SidebarState extends ConsumerState<Sidebar> {
                     label: const Text('New list'),
                   ),
                 ),
-                IconButton(
-                  key: const Key('enter-compact'),
-                  tooltip:
-                      'Compact mode (${ref.watch(compactProvider).hotkey})',
-                  icon: const Icon(Icons.picture_in_picture_alt_outlined),
-                  onPressed: () =>
-                      unawaited(ref.read(compactProvider.notifier).enter()),
-                ),
+                if (isDesktop)
+                  IconButton(
+                    key: const Key('enter-compact'),
+                    tooltip:
+                        'Compact mode (${ref.watch(compactProvider).hotkey})',
+                    icon: const Icon(Icons.picture_in_picture_alt_outlined),
+                    onPressed: () =>
+                        unawaited(ref.read(compactProvider.notifier).enter()),
+                  ),
                 IconButton(
                   tooltip: 'New group',
                   icon: const Icon(Icons.create_new_folder_outlined),
@@ -434,12 +447,13 @@ class _SettingsButton extends ConsumerWidget {
           child: const Text('Monday'),
         ),
         const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'hotkey',
-          child: Text(
-            'Compact mode shortcut: ${ref.watch(compactProvider).hotkey}…',
+        if (isDesktop)
+          PopupMenuItem(
+            value: 'hotkey',
+            child: Text(
+              'Compact mode shortcut: ${ref.watch(compactProvider).hotkey}…',
+            ),
           ),
-        ),
         const PopupMenuItem(value: 'pomodoro', child: Text('Pomodoro…')),
         const PopupMenuItem(value: 'stats', child: Text('Pomodoro stats…')),
         const PopupMenuDivider(),

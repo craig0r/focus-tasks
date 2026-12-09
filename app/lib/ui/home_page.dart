@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
+import 'package:focus_tasks/ui/layout.dart';
 import 'package:focus_tasks/ui/sidebar.dart';
 import 'package:focus_tasks/ui/task_detail_pane.dart';
 import 'package:focus_tasks/ui/task_list_pane.dart';
@@ -35,8 +36,8 @@ class DeleteTaskIntent extends Intent {
   const new();
 }
 
-/// Three panes: sidebar, task list, detail. Hosts the keyboard shortcuts
-/// from CLAUDE.md §6.
+/// Sidebar, task list and detail, arranged by [LayoutSize]. Hosts the
+/// keyboard shortcuts from CLAUDE.md §6.
 class HomePage extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -47,6 +48,7 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _quickAddFocus = FocusNode(debugLabel: 'quick-add');
   final _searchFocus = FocusNode(debugLabel: 'search');
+  final _scaffold = GlobalKey<ScaffoldState>();
 
   @override
   void dispose() {
@@ -65,6 +67,65 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _onSelectedTask(void Function(TaskActions actions, Task task) run) {
     final task = ref.read(selectedTaskProvider);
     if (task != null) run(ref.read(taskActionsProvider), task);
+  }
+
+  Widget _layout(LayoutSize size) {
+    final list = TaskListPane(quickAddFocus: _quickAddFocus);
+    final Widget body;
+    switch (size) {
+      case LayoutSize.expanded:
+        body = Row(
+          children: [
+            Sidebar(searchFocus: _searchFocus),
+            Expanded(child: list),
+            const TaskDetailPane(),
+          ],
+        );
+      case LayoutSize.medium:
+        body = Row(
+          children: [
+            Expanded(child: list),
+            const TaskDetailPane(),
+          ],
+        );
+      case LayoutSize.compact:
+        // The details cover the list; Back closes them.
+        final selected = ref.watch(selectedTaskIdProvider) != null;
+        body = PopScope(
+          canPop: !selected,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              ref.read(selectedTaskIdProvider.notifier).select(null);
+            }
+          },
+          child: Stack(
+            children: [
+              // Kept alive (scroll position) but hidden and unfocused, so
+              // the keyboard doesn't stay up for the quick-add field.
+              Positioned.fill(
+                child: Offstage(
+                  offstage: selected,
+                  child: ExcludeFocus(excluding: selected, child: list),
+                ),
+              ),
+              if (selected)
+                const Positioned.fill(child: TaskDetailPane(fill: true)),
+            ],
+          ),
+        );
+    }
+    return Scaffold(
+      key: _scaffold,
+      drawer: size.listsInDrawer
+          ? Drawer(
+              width: drawerWidth(context),
+              child: SafeArea(
+                child: Sidebar(searchFocus: _searchFocus, inDrawer: true),
+              ),
+            )
+          : null,
+      body: SafeArea(child: body),
+    );
   }
 
   @override
@@ -98,7 +159,16 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         SearchIntent: CallbackAction<SearchIntent>(
           onInvoke: (_) {
-            _searchFocus.requestFocus();
+            // In the drawer layouts, slide the lists out first.
+            final scaffold = _scaffold.currentState;
+            if (scaffold != null && scaffold.hasDrawer) {
+              scaffold.openDrawer();
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _searchFocus.requestFocus(),
+              );
+            } else {
+              _searchFocus.requestFocus();
+            }
             return null;
           },
         ),
@@ -136,14 +206,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       },
       child: Focus(
         autofocus: true,
-        child: Scaffold(
-          body: Row(
-            children: [
-              Sidebar(searchFocus: _searchFocus),
-              Expanded(child: TaskListPane(quickAddFocus: _quickAddFocus)),
-              const TaskDetailPane(),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              _layout(LayoutSize.of(constraints.maxWidth)),
         ),
       ),
     ),

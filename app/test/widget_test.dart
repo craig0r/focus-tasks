@@ -36,9 +36,12 @@ late AppServices services;
 /// Wed 2 Dec 2026, 10:00 in Toronto.
 final clock = FixedClock.local(2026, 12, 2, 10);
 
-Future<void> boot(WidgetTester tester) async {
+Future<void> boot(
+  WidgetTester tester, {
+  Size size = const Size(1600, 1000),
+}) async {
   tester.view
-    ..physicalSize = const Size(1600, 1000)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -152,6 +155,91 @@ void main() {
       expect(find.text(name), findsWidgets, reason: name);
     }
     expect(find.text('Wed 2 Dec'), findsOneWidget);
+  });
+
+  group('phone and foldable layouts', () {
+    // The razr fold's cover screen and its unfolded inner screen, in
+    // logical pixels.
+    const phone = Size(412, 915);
+    const unfolded = Size(860, 950);
+
+    testWidgets('phone: lists slide out, details cover the list', (
+      tester,
+    ) async {
+      await boot(tester, size: phone);
+      // No sidebar column: the lists are in a closed drawer.
+      expect(find.byKey(const Key('search')), findsNothing);
+      expect(find.text('Important'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('open-lists')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('search')), findsOneWidget);
+
+      // Picking a list closes the drawer.
+      await tester.tap(find.text('Important'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('search')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('view-title'))).data,
+        'Important',
+      );
+
+      await typeQuickAdd(tester, 'Pay rent');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      // Tapping a task opens its details over the list...
+      await tester.tap(find.text('Pay rent'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail-title')), findsOneWidget);
+      expect(find.byKey(const Key('quick-add')), findsNothing);
+
+      // ...and Back returns to the list.
+      await tester.tap(find.byKey(const Key('detail-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail-title')), findsNothing);
+      expect(find.byKey(const Key('quick-add')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('phone: system Back closes the details first', (tester) async {
+      await boot(tester, size: phone);
+      await typeQuickAdd(tester, 'Water plants');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Water plants'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail-title')), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail-title')), findsNothing);
+      expect(find.text('Water plants'), findsOneWidget);
+    });
+
+    testWidgets('unfolded: lists in a drawer, tasks and details side by side', (
+      tester,
+    ) async {
+      await boot(tester, size: unfolded);
+      expect(find.byKey(const Key('search')), findsNothing);
+      expect(find.byKey(const Key('open-lists')), findsOneWidget);
+
+      await typeQuickAdd(tester, 'Book dentist');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Book dentist'));
+      await tester.pumpAndSettle();
+      // Both visible at once.
+      expect(find.byKey(const Key('detail-title')), findsOneWidget);
+      expect(find.byKey(const Key('quick-add')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('desktop width keeps the sidebar column', (tester) async {
+      await boot(tester);
+      expect(find.byKey(const Key('search')), findsOneWidget);
+      expect(find.byKey(const Key('open-lists')), findsNothing);
+    });
   });
 
   testWidgets('quick-add parses, previews and creates the task', (

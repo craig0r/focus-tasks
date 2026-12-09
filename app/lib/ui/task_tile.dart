@@ -7,6 +7,7 @@ import 'package:focus_tasks/providers/pomodoro_providers.dart';
 import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/format.dart';
+import 'package:focus_tasks/ui/layout.dart';
 import 'package:focus_tasks/ui/undo.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +36,27 @@ class TaskTile extends ConsumerWidget {
       selected: selected,
     );
 
+    final tile = Row(
+      children: [
+        Expanded(child: row),
+        if (dragHandleIndex case final i?)
+          ReorderableDragStartListener(
+            index: i,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(Icons.drag_indicator, size: 18),
+            ),
+          ),
+      ],
+    );
+    // On touch screens a drag would fight scrolling, and the lists are in
+    // the drawer anyway: long-press opens the menu (with Move to…).
+    if (touchFirst) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: tile,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Draggable<Task>(
@@ -50,19 +72,7 @@ class TaskTile extends ConsumerWidget {
           ),
         ),
         childWhenDragging: Opacity(opacity: 0.4, child: row),
-        child: Row(
-          children: [
-            Expanded(child: row),
-            if (dragHandleIndex case final i?)
-              ReorderableDragStartListener(
-                index: i,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(Icons.drag_indicator, size: 18),
-                ),
-              ),
-          ],
-        ),
+        child: tile,
       ),
     );
   }
@@ -175,6 +185,10 @@ class _TileBody extends ConsumerWidget {
         onTap: () => ref.read(selectedTaskIdProvider.notifier).select(task.id),
         onSecondaryTapUp: (d) =>
             unawaited(showTaskMenu(context, ref, task, d.globalPosition)),
+        onTapDown: (d) => _lastPress = d.globalPosition,
+        onLongPress: touchFirst
+            ? () => unawaited(showTaskMenu(context, ref, task, _lastPress))
+            : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
@@ -255,7 +269,10 @@ class _TileBody extends ConsumerWidget {
   }
 }
 
-/// Right-click menu for a task.
+/// Where the last press on a task landed, to place its long-press menu.
+Offset _lastPress = Offset.zero;
+
+/// Right-click (or long-press) menu for a task.
 Future<void> showTaskMenu(
   BuildContext context,
   WidgetRef ref,

@@ -21,20 +21,24 @@ const _repeatOptions = <(String, String?)>[
 ];
 
 class TaskDetailPane extends ConsumerWidget {
-  const new({super.key});
+  const new({this.fill = false, super.key});
+
+  /// Covers the task list (narrow layouts) instead of a 360 px column.
+  final bool fill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final task = ref.watch(selectedTaskProvider);
     if (task == null) return const SizedBox.shrink();
-    return _TaskDetail(key: ValueKey(task.id), task: task);
+    return _TaskDetail(key: ValueKey(task.id), task: task, fill: fill);
   }
 }
 
 class _TaskDetail extends ConsumerWidget {
-  const new({required this.task, super.key});
+  const new({required this.task, required this.fill, super.key});
 
   final Task task;
+  final bool fill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,7 +117,7 @@ class _TaskDetail extends ConsumerWidget {
     return Material(
       color: scheme.surfaceContainer,
       child: SizedBox(
-        width: 360,
+        width: fill ? null : 360,
         child: Column(
           children: [
             Expanded(
@@ -370,8 +374,11 @@ class _TaskDetail extends ConsumerWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Hide detail view',
-                  icon: const Icon(Icons.keyboard_double_arrow_right),
+                  key: const Key('detail-close'),
+                  tooltip: fill ? 'Back' : 'Hide detail view',
+                  icon: Icon(
+                    fill ? Icons.arrow_back : Icons.keyboard_double_arrow_right,
+                  ),
                   onPressed: () =>
                       ref.read(selectedTaskIdProvider.notifier).select(null),
                 ),

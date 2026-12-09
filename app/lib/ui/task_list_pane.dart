@@ -7,6 +7,7 @@ import 'package:focus_tasks/providers/task_actions.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
 import 'package:focus_tasks/ui/about_dialog.dart';
 import 'package:focus_tasks/ui/format.dart';
+import 'package:focus_tasks/ui/layout.dart';
 import 'package:focus_tasks/ui/list_style.dart';
 import 'package:focus_tasks/ui/pomodoro_bar.dart';
 import 'package:focus_tasks/ui/quick_add_field.dart';
@@ -115,120 +116,143 @@ class _TaskListPaneState extends ConsumerState<TaskListPane> {
         );
     }
     final empty = view.activeCount == 0 && view.completed.isEmpty;
+    final size = LayoutSize.of(MediaQuery.sizeOf(context).width);
+    final scaffold = Scaffold.maybeOf(context);
+    final hasDrawer = scaffold?.hasDrawer ?? false;
+    final pad = size == LayoutSize.compact ? 12.0 : 24.0;
+    final suggestions = isMyDay && _suggestionsOpen
+        ? _SuggestionsPanel(
+            fill: size.panelsCover,
+            onClose: () => setState(() => _suggestionsOpen = false),
+          )
+        : null;
 
-    return Row(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (view.list?.emoji case final e? when e.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Text(e, style: const TextStyle(fontSize: 26)),
-                      ),
-                    Expanded(
-                      child: Text(
-                        view.title,
-                        key: const Key('view-title'),
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (view.sortMode case final mode?)
-                      PopupMenuButton<SortMode>(
-                        tooltip: 'Sort',
-                        initialValue: mode,
-                        icon: const Icon(Icons.sort),
-                        onSelected: (m) =>
-                            unawaited(actions.setSortMode(view, m)),
-                        itemBuilder: (_) => [
-                          for (final m in SortMode.values)
-                            PopupMenuItem(
-                              value: m,
-                              child: Text(_sortLabels[m]!),
-                            ),
-                        ],
-                      ),
-                    if (view.list != null ||
-                        (view.smart != null && view.sortMode != null))
-                      IconButton(
-                        tooltip: view.showCompleted
-                            ? 'Hide completed tasks'
-                            : 'Show completed tasks',
-                        icon: Icon(
-                          view.showCompleted
-                              ? Icons.check_circle
-                              : Icons.check_circle_outline,
-                        ),
-                        onPressed: () => unawaited(
-                          actions.setShowCompleted(
-                            view,
-                            show: !view.showCompleted,
-                          ),
-                        ),
-                      ),
-                    if (isMyDay)
-                      TextButton.icon(
-                        onPressed: () => setState(
-                          () => _suggestionsOpen = !_suggestionsOpen,
-                        ),
-                        icon: const Icon(Icons.lightbulb_outline),
-                        label: const Text('Suggestions'),
-                      ),
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(pad, hasDrawer ? 8 : 20, pad, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (hasDrawer)
+                IconButton(
+                  key: const Key('open-lists'),
+                  tooltip: 'Lists',
+                  icon: const Icon(Icons.menu),
+                  onPressed: scaffold!.openDrawer,
+                ),
+              if (view.list?.emoji case final e? when e.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(e, style: const TextStyle(fontSize: 26)),
+                ),
+              Expanded(
+                child: Text(
+                  view.title,
+                  key: const Key('view-title'),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(color: accent, fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (view.sortMode case final mode?)
+                PopupMenuButton<SortMode>(
+                  tooltip: 'Sort',
+                  initialValue: mode,
+                  icon: const Icon(Icons.sort),
+                  onSelected: (m) => unawaited(actions.setSortMode(view, m)),
+                  itemBuilder: (_) => [
+                    for (final m in SortMode.values)
+                      PopupMenuItem(value: m, child: Text(_sortLabels[m]!)),
                   ],
                 ),
-                if (isMyDay)
-                  Text(
-                    formatDate(today, today),
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+              if (view.list != null ||
+                  (view.smart != null && view.sortMode != null))
+                IconButton(
+                  tooltip: view.showCompleted
+                      ? 'Hide completed tasks'
+                      : 'Show completed tasks',
+                  icon: Icon(
+                    view.showCompleted
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
                   ),
-                if (view.sortMode != null && view.sortMode != SortMode.manual)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Sorted by ${_sortLabels[view.sortMode]!.toLowerCase()}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                  onPressed: () => unawaited(
+                    actions.setShowCompleted(view, show: !view.showCompleted),
                   ),
-                const SizedBox(height: 12),
-                const UpdateBanner(),
-                const PomodoroBar(),
-                const SizedBox(height: 12),
-                if (view.quickAdd) ...[
-                  QuickAddField(focusNode: widget.quickAddFocus),
-                  const SizedBox(height: 12),
-                ],
-                Expanded(
-                  child: empty
-                      ? Center(
-                          child: Text(
-                            view.smart == SmartList.myDay
-                                ? 'Focus on your day. Add a task or open '
-                                      'Suggestions.'
-                                : 'Nothing here yet.',
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                        )
-                      : CustomScrollView(slivers: slivers),
                 ),
-              ],
+              if (isMyDay && size == LayoutSize.compact)
+                IconButton(
+                  tooltip: 'Suggestions',
+                  onPressed: () =>
+                      setState(() => _suggestionsOpen = !_suggestionsOpen),
+                  icon: const Icon(Icons.lightbulb_outline),
+                )
+              else if (isMyDay)
+                TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _suggestionsOpen = !_suggestionsOpen),
+                  icon: const Icon(Icons.lightbulb_outline),
+                  label: const Text('Suggestions'),
+                ),
+            ],
+          ),
+          if (isMyDay)
+            Padding(
+              padding: EdgeInsets.only(left: hasDrawer ? 48 : 0),
+              child: Text(
+                formatDate(today, today),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
             ),
+          if (view.sortMode != null && view.sortMode != SortMode.manual)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Sorted by ${_sortLabels[view.sortMode]!.toLowerCase()}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          const SizedBox(height: 12),
+          const UpdateBanner(),
+          const PomodoroBar(),
+          const SizedBox(height: 12),
+          if (view.quickAdd) ...[
+            QuickAddField(focusNode: widget.quickAddFocus),
+            const SizedBox(height: 12),
+          ],
+          Expanded(
+            child: empty
+                ? Center(
+                    child: Text(
+                      view.smart == SmartList.myDay
+                          ? 'Focus on your day. Add a task or open '
+                                'Suggestions.'
+                          : 'Nothing here yet.',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  )
+                : CustomScrollView(slivers: slivers),
           ),
-        ),
-        if (isMyDay && _suggestionsOpen)
-          _SuggestionsPanel(
-            onClose: () => setState(() => _suggestionsOpen = false),
-          ),
+        ],
+      ),
+    );
+
+    if (suggestions == null) return content;
+    // Narrow: the suggestions cover the list. Wide: a column beside it.
+    if (size.panelsCover) {
+      return Stack(
+        children: [
+          Positioned.fill(child: content),
+          Positioned.fill(child: suggestions),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: content),
+        suggestions,
       ],
     );
   }
@@ -259,9 +283,12 @@ const Map<SuggestionGroup, String> _suggestionTitles = {
 };
 
 class _SuggestionsPanel extends ConsumerWidget {
-  const new({required this.onClose});
+  const new({required this.onClose, this.fill = false});
 
   final VoidCallback onClose;
+
+  /// Covers the task list (narrow layouts) instead of a 300 px column.
+  final bool fill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -272,7 +299,7 @@ class _SuggestionsPanel extends ConsumerWidget {
     return Material(
       color: scheme.surfaceContainer,
       child: SizedBox(
-        width: 300,
+        width: fill ? null : 300,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -310,6 +310,10 @@ Each milestone ends with: tests passing, app runs on Windows, short note appende
      - **Updates:** Linux builds report `builtFromSourceProvider`. An available update says to run `scripts/linux/install.sh --update`, and "Download" opens the release page instead of the Windows installer.
      - **CI:** `.github/workflows/linux.yml` runs `install.sh` end to end on Ubuntu (plus analyze/test, desktop-file validation, a 20 s smoke start under Xvfb, uninstall) and in an `archlinux` container (the pacman path, as a non-root user).
 11. **Android** — layouts, notifications, persistent Pomodoro notification, home-screen quick add.
+   - **Decisions (Milestone 11, in progress):**
+     - **Test device:** the owner's Motorola razr fold (2026), Android 16: a ~412 dp cover screen and a ~860 dp inner screen. Built and run from this Windows PC over USB (`adb`).
+     - **Layouts by width** (`LayoutSize` in `app/lib/ui/layout.dart`, any platform): under 600 dp, *compact*: lists in a slide-out drawer (menu button in the list header), a task's details cover the list and Back closes them. 600–1000 dp, *medium*: drawer, tasks and details side by side. 1000 dp and up, *expanded*: the desktop three columns. Narrow desktop windows get the same layouts. Suggestions cover the list on compact.
+     - **Touch:** on Android a long-press on a task opens its menu (including Move to…). Tasks aren't dragged onto lists there; drag-to-reorder by the handle still works. Compact mode and the hotkey setting are hidden off desktop.
 12. **Optional** — CalDAV VTODO backend as alternative sync target; attachments; LLM parse fallback.
 
 ---
