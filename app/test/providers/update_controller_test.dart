@@ -304,6 +304,8 @@ void main() {
           secretStoreProvider.overrideWithValue(secrets),
           urlLauncherProvider.overrideWithValue(urls),
           launchAtLoginProvider.overrideWithValue(startup),
+          // The Windows installer's download, on any test platform.
+          builtFromSourceProvider.overrideWithValue(false),
           inAppInstallProvider.overrideWithValue(false),
           desktopShellProvider.overrideWithValue(shell),
           updateInstallerProvider.overrideWithValue(installer),
