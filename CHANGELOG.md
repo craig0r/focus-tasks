@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 (2026-12-09)
+
+- **Dismiss on the undo banner.** The "Completed …" banner still stays until you act on it, and now has a **Dismiss** button next to **Undo**.
+- **Updates without a token.** The repository is public, so the app checks GitHub once a day and **Install** works without a saved token. A token is now optional (it only raises GitHub's rate limit).
+- **Android (early).** The app runs on Android phones and foldables, built from this repo: lists slide out as a drawer on narrow screens, task details open full screen (Back closes them), and an unfolded screen shows tasks and details side by side. Long-press a task for its menu. Reminders are scheduled with Android so they arrive while the app is closed, and Complete/Snooze work from the notification without opening it. The release includes `FocusTasks-0.11.0.apk` to sideload. Still to come: the Pomodoro countdown notification and a home-screen quick add.
+
 ## 0.10.0 (2026-12-08)
 
 - **Left-over tasks stay in My Day.** Open tasks that are overdue, or were added to an earlier day's My Day, appear in a red **Overdue** section at the top of My Day instead of disappearing. A task carried over without a due date shows a red "From yesterday" (or the date). Overdue tasks stay until you complete or reschedule them; "Overdue" is gone from Suggestions.

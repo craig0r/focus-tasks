@@ -78,7 +78,7 @@ final startupProvider = NotifierProvider<StartupController, bool>(
 
 // --- Updates -----------------------------------------------------------------
 
-/// Releases live on the (private) code repo.
+/// Releases live on the (public) code repo.
 const releasesRepo = 'craig0r/focus-tasks';
 const releasesPageUrl = 'https://github.com/$releasesRepo/releases';
 
@@ -119,8 +119,8 @@ final class UpdateState {
     this.progress,
   });
 
-  /// With a token the app checks automatically; without one, "Check for
-  /// updates" opens the Releases page instead (the repo is private).
+  /// An optional GitHub token is saved. The repo is public, so checks and
+  /// downloads work without one; a token only raises GitHub's rate limit.
   final bool hasToken;
   final bool checking;
 
@@ -144,6 +144,7 @@ final class UpdateState {
     ReleaseInfo? available,
     bool clearAvailable = false,
     ReleaseInfo? latest,
+    bool clearLatest = false,
     DateTime? lastChecked,
     String? error,
     bool clearError = false,
@@ -154,7 +155,7 @@ final class UpdateState {
     hasToken: hasToken ?? this.hasToken,
     checking: checking ?? this.checking,
     available: clearAvailable ? null : (available ?? this.available),
-    latest: latest ?? this.latest,
+    latest: clearLatest ? null : (latest ?? this.latest),
     lastChecked: lastChecked ?? this.lastChecked,
     error: clearError ? null : (error ?? this.error),
     installing: installing ?? this.installing,
@@ -163,7 +164,7 @@ final class UpdateState {
 }
 
 /// Update check (CLAUDE.md §8, Milestone 9): compares this build with the
-/// newest GitHub release and offers the installer as a manual download.
+/// newest GitHub release once a day and offers to install it.
 class UpdateController extends Notifier<UpdateState> {
   static const interval = Duration(hours: 24);
 
@@ -195,21 +196,13 @@ class UpdateController extends Notifier<UpdateState> {
   }
 
   Future<void> _checkIfDue() async {
-    if (!state.hasToken) return;
     final last = state.lastChecked;
     final now = ref.read(clockProvider).nowUtc();
     if (last == null || now.difference(last) >= interval) await check();
   }
 
-  /// Checks GitHub now. Without a token there is nothing the app can see
-  /// (private repo), so a [manual] check opens the Releases page instead.
-  /// A manual check ignores a skipped version.
+  /// Checks GitHub now. A [manual] check ignores a skipped version.
   Future<void> check({bool manual = false}) async {
-    final token = _token;
-    if (token == null || token.isEmpty) {
-      if (manual) openReleasesPage();
-      return;
-    }
     state = state.copyWith(checking: true, clearError: true);
     try {
       final response = await ref
@@ -220,7 +213,7 @@ class UpdateController extends Notifier<UpdateState> {
             ),
             headers: {
               'accept': 'application/vnd.github+json',
-              'authorization': 'Bearer $token',
+              ..._auth,
               'x-github-api-version': '2022-11-28',
               'user-agent': 'FocusTasks',
             },
@@ -233,8 +226,12 @@ class UpdateController extends Notifier<UpdateState> {
         );
       } else if (response.statusCode == 401) {
         throw const _UpdateError('GitHub rejected the token');
+      } else if (response.statusCode == 403 || response.statusCode == 429) {
+        throw const _UpdateError(
+          'GitHub is rate-limiting update checks; try again later',
+        );
       } else if (response.statusCode != 404) {
-        // 404: no releases published yet (or the token can't see the repo).
+        // 404: no releases published yet.
         throw _UpdateError('GitHub answered ${response.statusCode}');
       }
       final local = ref.read(servicesProvider).local;
@@ -252,6 +249,7 @@ class UpdateController extends Notifier<UpdateState> {
       state = state.copyWith(
         checking: false,
         latest: latest,
+        clearLatest: latest == null,
         available: offer,
         clearAvailable: offer == null,
         lastChecked: now,
@@ -284,24 +282,29 @@ class UpdateController extends Notifier<UpdateState> {
     if (clean?.isNotEmpty ?? false) await check(manual: true);
   }
 
-  /// Whether [install] can update in the app: the Windows installer build,
-  /// a saved token, and a release with an installer asset.
-  bool get canInstall {
-    final release = state.available ?? state.latest;
-    return ref.read(inAppInstallProvider) &&
-        (_token?.isNotEmpty ?? false) &&
-        release?.installerAssetUrl != null;
+  /// `authorization` header when a token is saved.
+  Map<String, String> get _auth {
+    final token = _token;
+    return token == null || token.isEmpty
+        ? const {}
+        : {'authorization': 'Bearer $token'};
   }
 
-  /// In-app update: downloads the installer with the token, checks its
+  /// Whether [install] can update in the app: the Windows installer build
+  /// and a release with an installer asset.
+  bool get canInstall {
+    final release = state.available ?? state.latest;
+    return ref.read(inAppInstallProvider) && release?.installerAssetUrl != null;
+  }
+
+  /// In-app update: downloads the installer, checks its
   /// SHA-256 when GitHub reports one, starts it silently and quits. The
   /// installer replaces the files and starts the new version. Without
   /// [canInstall] it falls back to [download].
   Future<void> install() async {
     final release = state.available ?? state.latest;
     final assetUrl = release?.installerAssetUrl;
-    final token = _token;
-    if (release == null || !canInstall || assetUrl == null || token == null) {
+    if (release == null || !canInstall || assetUrl == null) {
       download();
       return;
     }
@@ -311,7 +314,7 @@ class UpdateController extends Notifier<UpdateState> {
       clearError: true,
     );
     try {
-      final file = await _downloadInstaller(release, assetUrl, token);
+      final file = await _downloadInstaller(release, assetUrl);
       await ref.read(updateInstallerProvider).start(file.path);
       ref.read(desktopShellProvider).quit();
     } on _UpdateError catch (e) {
@@ -324,11 +327,7 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  Future<File> _downloadInstaller(
-    ReleaseInfo release,
-    String assetUrl,
-    String token,
-  ) async {
+  Future<File> _downloadInstaller(ReleaseInfo release, String assetUrl) async {
     final client = ref.read(updateHttpClientProvider);
     // The asset API answers with a redirect to a signed download URL, which
     // must be fetched without the GitHub token.
@@ -338,7 +337,7 @@ class UpdateController extends Notifier<UpdateState> {
             ..followRedirects = false
             ..headers.addAll({
               'accept': 'application/octet-stream',
-              'authorization': 'Bearer $token',
+              ..._auth,
               'x-github-api-version': '2022-11-28',
               'user-agent': 'FocusTasks',
             }),

@@ -109,23 +109,20 @@ void main() {
     await device.close();
   });
 
-  test(
-    'without a token: no network; "check" opens the Releases page',
-    () async {
-      expect(state().hasToken, isFalse);
-      expect(requests, isEmpty);
-      await updates().check(manual: true);
-      expect(requests, isEmpty);
-      expect(urls.opened, [releasesPageUrl]);
-    },
-  );
+  test('without a token: checks anonymously on start (public repo)', () async {
+    expect(state().hasToken, isFalse);
+    final req = requests.single;
+    expect(req.headers.containsKey('authorization'), isFalse);
+    expect(state().available?.version, const AppVersion(0, 9, 1));
+    expect(updates().canInstall, isTrue);
+  });
 
   test(
     'with a token: offers a newer release and downloads its installer',
     () async {
       await updates().setToken('ghp_token');
       expect(state().available?.version, const AppVersion(0, 9, 1));
-      final req = requests.single;
+      final req = requests.last;
       expect(
         req.url.toString(),
         'https://api.github.com/repos/craig0r/focus-tasks/releases/latest',
@@ -156,6 +153,12 @@ void main() {
     expect(state().latest, isNull);
     expect(state().error, isNull);
     expect(state().lastChecked, isNotNull);
+  });
+
+  test('a rate limit is reported', () async {
+    github = (_) => http.Response('{"message":"API rate limit exceeded"}', 403);
+    await updates().check(manual: true);
+    expect(state().error, contains('rate-limiting'));
   });
 
   test('a rejected token is reported', () async {
@@ -284,7 +287,16 @@ void main() {
       expect(state().error, 'GitHub rejected the token');
     });
 
-    test('source builds and builds without a token use the browser', () async {
+    test('without a token it downloads anonymously', () async {
+      await updates().install();
+      expect(downloads[0].headers.containsKey('authorization'), isFalse);
+      final path = installer.started.single;
+      expect(File(path).readAsBytesSync(), installerBytes);
+      expect(shell.quitCalled, isTrue);
+      File(path).parent.deleteSync(recursive: true);
+    });
+
+    test('source builds use the browser', () async {
       container.dispose();
       container = ProviderContainer(
         overrides: [
@@ -325,13 +337,14 @@ void main() {
 
   test('with no desktop keyring the token is not saved and says why', () async {
     secrets.unavailable = true;
+    final before = requests.length;
     await updates().setToken('t');
     expect(state().hasToken, isFalse);
     expect(state().error, 'No desktop keyring');
-    expect(requests, isEmpty);
+    expect(requests, hasLength(before));
   });
 
-  test('removing the token stops automatic checks', () async {
+  test('removing the token deletes it', () async {
     await updates().setToken('t');
     await updates().setToken('');
     expect(state().hasToken, isFalse);

@@ -388,6 +388,28 @@ void main() {
     expect((await allTasks(tester)).single.isCompleted, isFalse);
   });
 
+  testWidgets('the undo banner stays until Dismiss is pressed', (tester) async {
+    await boot(tester);
+    await typeQuickAdd(tester, 'Water plants');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mark as completed'));
+    await tester.pumpAndSettle();
+
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed "Water plants"'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('undo-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed "Water plants"'), findsNothing);
+    expect(
+      (await allTasks(tester)).single.isCompleted,
+      isTrue,
+      reason: 'Dismiss keeps the change',
+    );
+  });
+
   testWidgets('completing a recurring task creates the next; Undo removes it', (
     tester,
   ) async {
@@ -652,8 +674,15 @@ void main() {
     await flush(tester);
     expect(startup.isEnabled, isTrue);
 
+    // No token needed (public repo); the mock GitHub has no releases.
     await tester.tap(find.byKey(const Key('update-check')));
     await flush(tester);
-    expect(urls.opened, [releasesPageUrl], reason: 'no token: opens the page');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('update-status'))).data,
+      startsWith('No releases published yet'),
+    );
+    await tester.tap(find.text('Releases page'));
+    await flush(tester);
+    expect(urls.opened, [releasesPageUrl]);
   });
 }

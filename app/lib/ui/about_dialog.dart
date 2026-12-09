@@ -120,10 +120,6 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
                 '$sourceUpdateCommand in your checkout.'
           : 'Version ${r.version} is available.';
     }
-    if (!s.hasToken) {
-      return 'Automatic checks are off (the repository is private). '
-          '"Check for updates" opens the Releases page.';
-    }
     final when = s.lastChecked == null
         ? 'not checked yet'
         : 'checked ${formatReminder(s.lastChecked!, clock)}';
@@ -211,15 +207,16 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
                 label: Text(
                   updates.hasToken
                       ? 'Change or remove the GitHub token'
-                      : 'Turn on automatic checks with a GitHub token…',
+                      : 'Use a GitHub token (optional)…',
                 ),
               )
             else ...[
               Text(
-                'Create a fine-grained token: Repository access → Only '
-                'select repositories → focus-tasks; Permissions → Contents: '
-                'Read-only. It is stored in $secretStoreName. Leave '
-                'empty and save to remove it.',
+                'Not needed: the repository is public. A token only helps '
+                'if GitHub starts rate-limiting update checks. Create a '
+                'fine-grained token with "Public repositories" read-only '
+                'access. It is stored in $secretStoreName. Leave empty and '
+                'save to remove it.',
               ),
               TextButton(
                 onPressed: () =>
