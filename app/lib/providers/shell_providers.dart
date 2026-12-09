@@ -8,11 +8,12 @@ import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/pomodoro_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
 import 'package:focus_tasks/services/desktop_shell.dart';
+import 'package:focus_tasks/services/mobile_services.dart';
 import 'package:focus_tasks/services/reminder_notifier.dart';
 
 /// Tray + taskbar; tests override with a fake.
 final desktopShellProvider = Provider<DesktopShell>((ref) {
-  final shell = NativeDesktopShell();
+  final shell = isDesktop ? NativeDesktopShell() : MobileShell();
   ref.onDispose(shell.dispose);
   return shell;
 });

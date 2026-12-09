@@ -6,18 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/data/repositories/local_settings_repository.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/view_providers.dart';
+import 'package:focus_tasks/services/mobile_services.dart';
 import 'package:focus_tasks/services/window_controller.dart';
 
 /// The native window; tests override with a fake.
 final windowControllerProvider = Provider<WindowController>((ref) {
-  final controller = NativeWindowController();
+  final controller = isDesktop
+      ? NativeWindowController()
+      : MobileWindowController();
   ref.onDispose(controller.dispose);
   return controller;
 });
 
 /// System-wide shortcuts; tests override with a fake.
 final globalHotkeysProvider = Provider<GlobalHotkeys>(
-  (ref) => NativeGlobalHotkeys(),
+  (ref) => isDesktop ? NativeGlobalHotkeys() : NoGlobalHotkeys(),
 );
 
 /// Device-local keys used by compact mode.

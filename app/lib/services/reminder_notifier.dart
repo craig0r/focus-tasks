@@ -63,9 +63,18 @@ class LocalReminderNotifier implements ReminderNotifier {
       settings: const InitializationSettings(
         windows: _windows,
         linux: LinuxInitializationSettings(defaultActionName: 'Open'),
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
       onDidReceiveNotificationResponse: handle,
     );
+    if (Platform.isAndroid) {
+      // Android 13+ asks the user once; a refusal just means no toasts.
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
+    }
     // Linux has no "launched by a notification" (and the plugin doesn't
     // implement the call there).
     if (Platform.isLinux) return;
@@ -96,6 +105,23 @@ class LocalReminderNotifier implements ReminderNotifier {
           for (final MapEntry(key: label, value: argument)
               in toast.actions.entries)
             LinuxNotificationAction(key: argument, label: label),
+        ],
+      ),
+      android: AndroidNotificationDetails(
+        'reminders',
+        'Reminders',
+        channelDescription: 'Task reminders and Pomodoro session ends',
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+        actions: [
+          for (final MapEntry(key: label, value: argument)
+              in toast.actions.entries)
+            AndroidNotificationAction(
+              argument,
+              label,
+              showsUserInterface: true,
+            ),
         ],
       ),
     ),

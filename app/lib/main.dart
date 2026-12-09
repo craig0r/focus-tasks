@@ -11,6 +11,7 @@ import 'package:focus_tasks/providers/app_providers.dart';
 import 'package:focus_tasks/providers/compact_providers.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/reminder_providers.dart';
+import 'package:focus_tasks/services/mobile_services.dart';
 import 'package:focus_tasks/services/platform_services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
@@ -26,11 +27,12 @@ Future<void> main(List<String> args) async {
 
   // Installer hooks: set or clear the startup entry, then exit without
   // showing anything (the window stays hidden until the first frame).
+  final desktop = isDesktop;
   for (final (flag, enabled) in [
     ('--enable-autostart', true),
     ('--disable-autostart', false),
   ]) {
-    if (args.contains(flag)) {
+    if (desktop && args.contains(flag)) {
       NativeLaunchAtLogin().setEnabled(enabled: enabled);
       exit(0);
     }
@@ -40,7 +42,8 @@ Future<void> main(List<String> args) async {
   // hands its arguments to the running one and exits. Debug builds use
   // their own lock so `flutter run` works next to an installed copy.
   const lock = kDebugMode ? '$appId.debug' : appId;
-  if (!na.Application.instance.requestSingleInstanceLock(lock, args)) {
+  if (desktop &&
+      !na.Application.instance.requestSingleInstanceLock(lock, args)) {
     exit(0);
   }
 
@@ -56,6 +59,24 @@ Future<void> main(List<String> args) async {
     ],
   );
 
+  if (desktop) _listenForSecondInstance(container);
+
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const FocusTasksApp(),
+    ),
+  );
+  if (desktop && options.compact) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(container.read(compactProvider.notifier).enter()),
+    );
+  }
+}
+
+/// A second launch forwards its arguments here: focus, and enter compact
+/// mode if asked.
+void _listenForSecondInstance(ProviderContainer container) {
   na.Application.instance.addListener((event) {
     if (event is! na.ApplicationSecondInstanceEvent) return;
     unawaited(() async {
@@ -65,16 +86,4 @@ Future<void> main(List<String> args) async {
       await container.read(focusWindowProvider)();
     }());
   });
-
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const FocusTasksApp(),
-    ),
-  );
-  if (options.compact) {
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(container.read(compactProvider.notifier).enter()),
-    );
-  }
 }

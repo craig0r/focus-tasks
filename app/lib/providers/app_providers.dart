@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focus_tasks/providers/core_providers.dart';
 import 'package:focus_tasks/providers/shell_providers.dart';
 import 'package:focus_tasks/providers/sync_providers.dart';
+import 'package:focus_tasks/services/mobile_services.dart';
 import 'package:focus_tasks/services/platform_services.dart';
 import 'package:focus_tasks/services/secret_store.dart';
 import 'package:focus_tasks/services/update_installer.dart';
@@ -42,7 +43,7 @@ final appVersionProvider = FutureProvider<AppVersion>((ref) async {
 });
 
 final launchAtLoginProvider = Provider<LaunchAtLoginService>(
-  (ref) => NativeLaunchAtLogin(),
+  (ref) => isDesktop ? NativeLaunchAtLogin() : NoLaunchAtLogin(),
 );
 
 final urlLauncherProvider = Provider<UrlLauncher>((ref) => NativeUrlLauncher());
