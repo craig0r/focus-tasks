@@ -28,6 +28,11 @@ class TasksRepository {
           .watch()
           .map((rows) => rows.map(taskFromRow).toList());
 
+  /// One-off read of every live task.
+  Future<List<Task>> allLive() async => (await (_db.select(
+    _db.tasks,
+  )..where((t) => t.deleted.equals(false))).get()).map(taskFromRow).toList();
+
   /// Live steps of every task, grouped by task id and sorted.
   Stream<Map<String, List<Step>>> watchAllSteps() =>
       (_db.select(_db.steps)

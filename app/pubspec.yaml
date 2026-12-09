@@ -47,6 +47,7 @@ dependencies:
   path_provider: ^2.1.6
 
   riverpod: any
+  timezone: ^0.11.2
   window_manager: ^0.7.2
 dev_dependencies:
   build_runner: ^2.17.1

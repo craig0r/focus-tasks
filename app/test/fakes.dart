@@ -95,6 +95,10 @@ class SilentNotifier implements ReminderNotifier {
   Future<void> show(ReminderToast toast) async {}
   @override
   Future<void> cancel(String taskId) async {}
+  @override
+  bool get schedulesAhead => false;
+  @override
+  Future<void> schedule(ReminderToast toast, DateTime atUtc) async {}
 }
 
 /// Records what would go to the tray/taskbar.
@@ -134,6 +138,10 @@ class RecordingNotifier implements ReminderNotifier {
   Future<void> show(ReminderToast toast) async => shown.add(toast);
   @override
   Future<void> cancel(String taskId) async {}
+  @override
+  bool get schedulesAhead => false;
+  @override
+  Future<void> schedule(ReminderToast toast, DateTime atUtc) async {}
 }
 
 /// In-memory stand-in for Windows Credential Manager.

@@ -21,6 +21,15 @@ class FakeNotifier implements ReminderNotifier {
 
   @override
   Future<void> cancel(String taskId) async => cancelled.add(taskId);
+
+  /// Android-style: reminders go to the OS ahead of time.
+  @override
+  bool schedulesAhead = false;
+  final scheduled = <String, DateTime>{};
+
+  @override
+  Future<void> schedule(ReminderToast toast, DateTime atUtc) async =>
+      scheduled[toast.taskId] = atUtc;
 }
 
 /// Lets drift stream updates and the service's async handlers run.
@@ -207,6 +216,89 @@ void main() {
       );
     },
   );
+
+  group('Android: scheduled with the OS', () {
+    setUp(() => notifier.schedulesAhead = true);
+
+    test('upcoming reminders are scheduled, and not shown twice', () async {
+      final t = await taskWithReminder('Call mom', today(15));
+      await service.start();
+      await idle();
+      expect(notifier.scheduled, {t.id: today(15)});
+      expect(notifier.scheduled.length, 1);
+
+      // The OS shows it at 15:00; the running app only records it.
+      clock.advance(const Duration(minutes: 1));
+      await service.check();
+      expect(notifier.shown, isEmpty);
+
+      // And a restart doesn't show it as missed.
+      service.dispose();
+      notifier = FakeNotifier()..schedulesAhead = true;
+      service = newService();
+      await service.start();
+      await idle();
+      expect(notifier.shown, isEmpty);
+    });
+
+    test('past reminders still show in-process', () async {
+      await taskWithReminder('Missed', today(12));
+      await service.start();
+      await idle();
+      expect(notifier.scheduled, isEmpty);
+      expect(notifier.shown.map((t) => t.title), ['Missed']);
+    });
+
+    test('re-timing reschedules; completing withdraws', () async {
+      final t = await taskWithReminder('Dentist', today(16));
+      await service.start();
+      await idle();
+      expect(notifier.scheduled[t.id], today(16));
+
+      await s.tasks.save(
+        (await s.tasks.byId(t.id))!.copyWith(reminderAt: today(17)),
+      );
+      await idle();
+      expect(notifier.scheduled[t.id], today(17));
+
+      await s.tasks.setCompleted((await s.tasks.byId(t.id))!, completed: true);
+      await idle();
+      expect(notifier.cancelled, contains(t.id));
+      expect(await s.local.get(ReminderService.scheduledKey), '{}');
+    });
+
+    test('only the nearest reminders are handed over', () async {
+      for (var i = 0; i < ReminderService.scheduleLimit + 3; i++) {
+        await taskWithReminder('Task $i', today(15).add(Duration(minutes: i)));
+      }
+      await service.start();
+      await idle();
+      expect(notifier.scheduled, hasLength(ReminderService.scheduleLimit));
+    });
+
+    test('Snooze pressed while the app is closed reschedules it', () async {
+      final t = await taskWithReminder('Stretch', today(15));
+      await service.start();
+      await idle();
+      service.dispose();
+      clock.advance(const Duration(minutes: 1)); // 15:00, the OS showed it
+
+      // A fresh service, as in Android's background isolate.
+      final bgNotifier = FakeNotifier()..schedulesAhead = true;
+      await ReminderService(
+        tasks: s.tasks,
+        local: s.local,
+        clock: clock,
+        notifier: bgNotifier,
+        onOpen: (_) async {},
+      ).handleInBackground('snooze10:${t.id}');
+
+      final snoozed = (await s.tasks.byId(t.id))!;
+      expect(snoozed.reminderAt, today(15, 10));
+      expect(bgNotifier.scheduled, {t.id: today(15, 10)});
+      service = newService(); // for tearDown
+    });
+  });
 
   test('notification ids are stable 31-bit numbers', () {
     expect(notificationId('abc'), notificationId('abc'));

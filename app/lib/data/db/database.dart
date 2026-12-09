@@ -127,6 +127,10 @@ class AppDatabase extends _$AppDatabase {
       name: 'focus_tasks',
       native: const DriftNativeOptions(
         databaseDirectory: getApplicationSupportDirectory,
+        // A notification button handled while the app is open (Android
+        // runs it in a second isolate) writes through the same connection,
+        // so the open UI sees the change.
+        shareAcrossIsolates: true,
       ),
     ),
   );
